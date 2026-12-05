@@ -16,7 +16,7 @@ var ErrActionNotFound = errors.New("corrective action tidak ditemukan")
 type CorrectiveActionRepository interface {
 	Create(ctx context.Context, input domain.CreateCorrectiveActionInput) (domain.CorrectiveAction, error)
 	List(ctx context.Context, status domain.ActionStatus, priority domain.ActionPriority) ([]domain.CorrectiveAction, error)
-	UpdateStatus(ctx context.Context, id string, status domain.ActionStatus, notes string) (domain.CorrectiveAction, error)
+	UpdateStatus(ctx context.Context, id string, status domain.ActionStatus, notes, evidencePhotoURL string) (domain.CorrectiveAction, error)
 }
 
 // MemoryCorrectiveActionRepository menyimpan data CAPA sementara di RAM
@@ -83,10 +83,11 @@ func (r *MemoryCorrectiveActionRepository) Create(_ context.Context, input domai
 		InspectionID:   input.InspectionID,
 		AssignedTo:     input.AssignedTo,
 		Priority:       input.Priority,
-		Status:         domain.ActionOpen,
-		DueDate:        input.DueDate,
-		CreatedAt:      now,
-		UpdatedAt:      now,
+		Status:           domain.ActionOpen,
+		DueDate:          input.DueDate,
+		EvidencePhotoURL: input.EvidencePhotoURL,
+		CreatedAt:        now,
+		UpdatedAt:        now,
 	}
 	r.actions = append(r.actions, action)
 	return action, nil
@@ -110,7 +111,7 @@ func (r *MemoryCorrectiveActionRepository) List(_ context.Context, status domain
 	return result, nil
 }
 
-func (r *MemoryCorrectiveActionRepository) UpdateStatus(_ context.Context, id string, status domain.ActionStatus, notes string) (domain.CorrectiveAction, error) {
+func (r *MemoryCorrectiveActionRepository) UpdateStatus(_ context.Context, id string, status domain.ActionStatus, notes, evidencePhotoURL string) (domain.CorrectiveAction, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -120,6 +121,9 @@ func (r *MemoryCorrectiveActionRepository) UpdateStatus(_ context.Context, id st
 			r.actions[i].Status = status
 			if notes != "" {
 				r.actions[i].VerificationNotes = notes
+			}
+			if evidencePhotoURL != "" {
+				r.actions[i].EvidencePhotoURL = evidencePhotoURL
 			}
 			if status == domain.ActionClosed {
 				r.actions[i].CompletedAt = &now

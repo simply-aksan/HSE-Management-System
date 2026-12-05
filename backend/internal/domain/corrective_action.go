@@ -49,20 +49,22 @@ type CorrectiveAction struct {
 	DueDate           string           `json:"due_date"` // Format YYYY-MM-DD agar konsisten dengan tipe DATE PostgreSQL
 	CompletedAt       *time.Time       `json:"completed_at,omitempty"`
 	VerificationNotes string           `json:"verification_notes"`
+	EvidencePhotoURL  string           `json:"evidence_photo_url"`
 	CreatedAt         time.Time        `json:"created_at"`
 	UpdatedAt         time.Time        `json:"updated_at"`
 }
 
 // CreateCorrectiveActionInput adalah payload JSON untuk membuat CAPA baru
 type CreateCorrectiveActionInput struct {
-	Title          string           `json:"title"`
-	Description    string           `json:"description"`
-	SourceType     ActionSourceType `json:"source_type"`
-	SafetyReportID *string          `json:"safety_report_id,omitempty"`
-	InspectionID   *string          `json:"inspection_id,omitempty"`
-	AssignedTo     string           `json:"assigned_to"`
-	Priority       ActionPriority   `json:"priority"`
-	DueDate        string           `json:"due_date"` // YYYY-MM-DD
+	Title            string           `json:"title"`
+	Description      string           `json:"description"`
+	SourceType       ActionSourceType `json:"source_type"`
+	SafetyReportID   *string          `json:"safety_report_id,omitempty"`
+	InspectionID     *string          `json:"inspection_id,omitempty"`
+	AssignedTo       string           `json:"assigned_to"`
+	Priority         ActionPriority   `json:"priority"`
+	DueDate          string           `json:"due_date"` // YYYY-MM-DD
+	EvidencePhotoURL string           `json:"evidence_photo_url,omitempty"`
 }
 
 // Validate memastikan sumber pemicu (report atau inspection) dan field wajib valid

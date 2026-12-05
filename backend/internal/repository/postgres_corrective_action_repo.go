@@ -30,11 +30,11 @@ func (r *PostgresCorrectiveActionRepository) Create(ctx context.Context, input d
 
 	var out domain.CorrectiveAction
 	err := r.pool.QueryRow(ctx, `
-		INSERT INTO corrective_actions (action_code, title, description, source_type, safety_report_id, inspection_id, assigned_to, priority, due_date)
-		VALUES ($1, $2, $3, $4, $5::uuid, $6::uuid, $7::uuid, $8, $9::date)
-		RETURNING id::text, action_code, title, description, source_type, safety_report_id::text, inspection_id::text, assigned_to::text, priority, status, to_char(due_date, 'YYYY-MM-DD'), completed_at, verification_notes, created_at, updated_at
-	`, code, input.Title, input.Description, string(input.SourceType), input.SafetyReportID, input.InspectionID, input.AssignedTo, string(input.Priority), input.DueDate).
-		Scan(&out.ID, &out.ActionCode, &out.Title, &out.Description, &out.SourceType, &out.SafetyReportID, &out.InspectionID, &out.AssignedTo, &out.Priority, &out.Status, &out.DueDate, &out.CompletedAt, &out.VerificationNotes, &out.CreatedAt, &out.UpdatedAt)
+		INSERT INTO corrective_actions (action_code, title, description, source_type, safety_report_id, inspection_id, assigned_to, priority, due_date, evidence_photo_url)
+		VALUES ($1, $2, $3, $4, $5::uuid, $6::uuid, $7::uuid, $8, $9::date, $10)
+		RETURNING id::text, action_code, title, description, source_type, safety_report_id::text, inspection_id::text, assigned_to::text, priority, status, to_char(due_date, 'YYYY-MM-DD'), completed_at, verification_notes, evidence_photo_url, created_at, updated_at
+	`, code, input.Title, input.Description, string(input.SourceType), input.SafetyReportID, input.InspectionID, input.AssignedTo, string(input.Priority), input.DueDate, input.EvidencePhotoURL).
+		Scan(&out.ID, &out.ActionCode, &out.Title, &out.Description, &out.SourceType, &out.SafetyReportID, &out.InspectionID, &out.AssignedTo, &out.Priority, &out.Status, &out.DueDate, &out.CompletedAt, &out.VerificationNotes, &out.EvidencePhotoURL, &out.CreatedAt, &out.UpdatedAt)
 
 	return out, err
 }
@@ -53,7 +53,7 @@ func (r *PostgresCorrectiveActionRepository) List(ctx context.Context, status do
 	}
 
 	query := `
-		SELECT id::text, action_code, title, description, source_type, safety_report_id::text, inspection_id::text, assigned_to::text, priority, status, to_char(due_date, 'YYYY-MM-DD'), completed_at, verification_notes, created_at, updated_at
+		SELECT id::text, action_code, title, description, source_type, safety_report_id::text, inspection_id::text, assigned_to::text, priority, status, to_char(due_date, 'YYYY-MM-DD'), completed_at, verification_notes, evidence_photo_url, created_at, updated_at
 		FROM corrective_actions
 	`
 	if len(conds) > 0 {
@@ -70,7 +70,7 @@ func (r *PostgresCorrectiveActionRepository) List(ctx context.Context, status do
 	actions := make([]domain.CorrectiveAction, 0)
 	for rows.Next() {
 		var act domain.CorrectiveAction
-		if err := rows.Scan(&act.ID, &act.ActionCode, &act.Title, &act.Description, &act.SourceType, &act.SafetyReportID, &act.InspectionID, &act.AssignedTo, &act.Priority, &act.Status, &act.DueDate, &act.CompletedAt, &act.VerificationNotes, &act.CreatedAt, &act.UpdatedAt); err != nil {
+		if err := rows.Scan(&act.ID, &act.ActionCode, &act.Title, &act.Description, &act.SourceType, &act.SafetyReportID, &act.InspectionID, &act.AssignedTo, &act.Priority, &act.Status, &act.DueDate, &act.CompletedAt, &act.VerificationNotes, &act.EvidencePhotoURL, &act.CreatedAt, &act.UpdatedAt); err != nil {
 			return nil, err
 		}
 		actions = append(actions, act)
@@ -78,18 +78,19 @@ func (r *PostgresCorrectiveActionRepository) List(ctx context.Context, status do
 	return actions, rows.Err()
 }
 
-func (r *PostgresCorrectiveActionRepository) UpdateStatus(ctx context.Context, id string, status domain.ActionStatus, notes string) (domain.CorrectiveAction, error) {
+func (r *PostgresCorrectiveActionRepository) UpdateStatus(ctx context.Context, id string, status domain.ActionStatus, notes, evidencePhotoURL string) (domain.CorrectiveAction, error) {
 	var act domain.CorrectiveAction
 	err := r.pool.QueryRow(ctx, `
 		UPDATE corrective_actions
 		SET status = $2::text,
 		    verification_notes = CASE WHEN $3::text <> '' THEN $3::text ELSE verification_notes END,
+		    evidence_photo_url = CASE WHEN $4::text <> '' THEN $4::text ELSE evidence_photo_url END,
 		    completed_at = CASE WHEN $2::text = 'closed' THEN NOW() ELSE completed_at END,
 		    updated_at = NOW()
 		WHERE id = $1::uuid
-		RETURNING id::text, action_code, title, description, source_type, safety_report_id::text, inspection_id::text, assigned_to::text, priority, status, to_char(due_date, 'YYYY-MM-DD'), completed_at, verification_notes, created_at, updated_at
-	`, id, string(status), notes).
-		Scan(&act.ID, &act.ActionCode, &act.Title, &act.Description, &act.SourceType, &act.SafetyReportID, &act.InspectionID, &act.AssignedTo, &act.Priority, &act.Status, &act.DueDate, &act.CompletedAt, &act.VerificationNotes, &act.CreatedAt, &act.UpdatedAt)
+		RETURNING id::text, action_code, title, description, source_type, safety_report_id::text, inspection_id::text, assigned_to::text, priority, status, to_char(due_date, 'YYYY-MM-DD'), completed_at, verification_notes, evidence_photo_url, created_at, updated_at
+	`, id, string(status), notes, evidencePhotoURL).
+		Scan(&act.ID, &act.ActionCode, &act.Title, &act.Description, &act.SourceType, &act.SafetyReportID, &act.InspectionID, &act.AssignedTo, &act.Priority, &act.Status, &act.DueDate, &act.CompletedAt, &act.VerificationNotes, &act.EvidencePhotoURL, &act.CreatedAt, &act.UpdatedAt)
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.CorrectiveAction{}, ErrActionNotFound

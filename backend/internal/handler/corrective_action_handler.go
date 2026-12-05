@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"hse-backend/internal/auth"
 	"hse-backend/internal/domain"
 	"hse-backend/internal/repository"
 )
@@ -69,6 +70,7 @@ func (h *CorrectiveActionHandler) UpdateStatus(w http.ResponseWriter, r *http.Re
 	var body struct {
 		Status            domain.ActionStatus `json:"status"`
 		VerificationNotes string              `json:"verification_notes"`
+		EvidencePhotoURL  string              `json:"evidence_photo_url"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, "format JSON tidak valid")
@@ -79,7 +81,15 @@ func (h *CorrectiveActionHandler) UpdateStatus(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	updated, err := h.repo.UpdateStatus(r.Context(), id, body.Status, body.VerificationNotes)
+	// Hanya Admin atau HSE Officer yang boleh menutup (verifikasi final) CAPA
+	if claims, ok := auth.ClaimsFromContext(r.Context()); ok && body.Status == domain.ActionClosed {
+		if claims.Role != "admin" && claims.Role != "hse_officer" {
+			writeError(w, http.StatusForbidden, "hanya Admin atau HSE Officer yang dapat memverifikasi dan menutup CAPA")
+			return
+		}
+	}
+
+	updated, err := h.repo.UpdateStatus(r.Context(), id, body.Status, body.VerificationNotes, body.EvidencePhotoURL)
 	if err != nil {
 		if errors.Is(err, repository.ErrActionNotFound) {
 			writeError(w, http.StatusNotFound, err.Error())

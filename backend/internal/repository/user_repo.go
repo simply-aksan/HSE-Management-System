@@ -104,7 +104,7 @@ func NewPostgresUserRepository(pool *pgxpool.Pool) *PostgresUserRepository {
 
 func (r *PostgresUserRepository) List(ctx context.Context) ([]domain.User, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT id::text, name, email, role, department, created_at
+		SELECT id::text, name, email, role, department, email_verified, created_at
 		FROM users
 		ORDER BY name ASC
 	`)
@@ -116,7 +116,7 @@ func (r *PostgresUserRepository) List(ctx context.Context) ([]domain.User, error
 	users := make([]domain.User, 0)
 	for rows.Next() {
 		var u domain.User
-		if err := rows.Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.Department, &u.CreatedAt); err != nil {
+		if err := rows.Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.Department, &u.EmailVerified, &u.CreatedAt); err != nil {
 			return nil, err
 		}
 		users = append(users, u)
@@ -127,11 +127,11 @@ func (r *PostgresUserRepository) List(ctx context.Context) ([]domain.User, error
 func (r *PostgresUserRepository) Create(ctx context.Context, input domain.CreateUserInput) (domain.User, error) {
 	var u domain.User
 	err := r.pool.QueryRow(ctx, `
-		INSERT INTO users (name, email, password_hash, role, department)
-		VALUES ($1, $2, 'demo-hash-not-for-prod', $3, $4)
-		RETURNING id::text, name, email, role, department, created_at
+		INSERT INTO users (name, email, password_hash, role, department, email_verified)
+		VALUES ($1, $2, 'PENDING_BCRYPT_INIT', $3, $4, TRUE)
+		RETURNING id::text, name, email, role, department, email_verified, created_at
 	`, strings.TrimSpace(input.Name), strings.TrimSpace(strings.ToLower(input.Email)), input.Role, strings.TrimSpace(input.Department)).
-		Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.Department, &u.CreatedAt)
+		Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.Department, &u.EmailVerified, &u.CreatedAt)
 
 	if err != nil {
 		var pgErr *pgconn.PgError
@@ -151,9 +151,9 @@ func (r *PostgresUserRepository) UpdateRole(ctx context.Context, id, role, depar
 		    department = CASE WHEN $3::text <> '' THEN $3::text ELSE department END,
 		    updated_at = NOW()
 		WHERE id = $1::uuid
-		RETURNING id::text, name, email, role, department, created_at
+		RETURNING id::text, name, email, role, department, email_verified, created_at
 	`, id, role, strings.TrimSpace(department)).
-		Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.Department, &u.CreatedAt)
+		Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.Department, &u.EmailVerified, &u.CreatedAt)
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.User{}, ErrUserNotFound

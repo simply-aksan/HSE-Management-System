@@ -8,12 +8,14 @@ import (
 
 // User merepresentasikan pengguna sistem HSE (pekerja, supervisor, HSE officer, admin)
 type User struct {
-	ID         string    `json:"id"`
-	Name       string    `json:"name"`
-	Email      string    `json:"email"`
-	Role       string    `json:"role"`
-	Department string    `json:"department"`
-	CreatedAt  time.Time `json:"created_at"`
+	ID            string    `json:"id"`
+	Name          string    `json:"name"`
+	Email         string    `json:"email"`
+	PasswordHash  string    `json:"-"`
+	Role          string    `json:"role"`
+	Department    string    `json:"department"`
+	EmailVerified bool      `json:"email_verified"`
+	CreatedAt     time.Time `json:"created_at"`
 }
 
 // CreateUserInput adalah payload untuk menambahkan anggota tim K3 baru

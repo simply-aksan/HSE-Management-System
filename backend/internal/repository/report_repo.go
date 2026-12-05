@@ -108,10 +108,11 @@ func (r *MemoryReportRepository) Create(_ context.Context, input domain.CreateRe
 		Location:    input.Location,
 		Severity:    input.Severity,
 		Status:      domain.ReportStatusOpen,
-		OccurredAt:  occurredAt,
-		ReportedBy:  input.ReportedBy,
-		CreatedAt:   now,
-		UpdatedAt:   now,
+		OccurredAt:       occurredAt,
+		ReportedBy:       input.ReportedBy,
+		EvidencePhotoURL: input.EvidencePhotoURL,
+		CreatedAt:        now,
+		UpdatedAt:        now,
 	}
 	r.nextID++
 	r.reports = append(r.reports, report)

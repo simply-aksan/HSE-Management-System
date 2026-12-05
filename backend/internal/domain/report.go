@@ -45,21 +45,23 @@ type SafetyReport struct {
 	Location    string       `json:"location"`
 	Severity    Severity     `json:"severity"`
 	Status      ReportStatus `json:"status"`
-	OccurredAt  time.Time    `json:"occurred_at"`
-	ReportedBy  string       `json:"reported_by"`
-	CreatedAt   time.Time    `json:"created_at"`
-	UpdatedAt   time.Time    `json:"updated_at"`
+	OccurredAt       time.Time    `json:"occurred_at"`
+	ReportedBy       string       `json:"reported_by"`
+	EvidencePhotoURL string       `json:"evidence_photo_url"`
+	CreatedAt        time.Time    `json:"created_at"`
+	UpdatedAt        time.Time    `json:"updated_at"`
 }
 
 // CreateReportInput adalah payload JSON yang dikirim client saat membuat laporan baru
 type CreateReportInput struct {
-	Type        ReportType `json:"type"`
-	Title       string     `json:"title"`
-	Description string     `json:"description"`
-	Location    string     `json:"location"`
-	Severity    Severity   `json:"severity"`
-	OccurredAt  *time.Time `json:"occurred_at,omitempty"`
-	ReportedBy  string     `json:"reported_by"`
+	Type             ReportType `json:"type"`
+	Title            string     `json:"title"`
+	Description      string     `json:"description"`
+	Location         string     `json:"location"`
+	Severity         Severity   `json:"severity"`
+	OccurredAt       *time.Time `json:"occurred_at,omitempty"`
+	ReportedBy       string     `json:"reported_by"`
+	EvidencePhotoURL string     `json:"evidence_photo_url,omitempty"`
 }
 
 // Validate memastikan input sesuai aturan bisnis sebelum masuk ke database
