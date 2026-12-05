@@ -14,6 +14,7 @@ import {
   Wrench,
   XCircle,
 } from "@phosphor-icons/react";
+import { useAuth } from "@/components/AuthProvider";
 import { KpiStrip } from "@/components/KpiStrip";
 import { PageHeader } from "@/components/PageHeader";
 import {
@@ -57,6 +58,8 @@ const DEFAULT_ITEMS: DraftItem[] = [
 
 export default function InspectionsPage() {
   const { showToast } = useToast();
+  const { hasRole } = useAuth();
+  const canCreateInspection = hasRole("admin", "hse_officer", "supervisor");
   const [categoryFilter, setCategoryFilter] = useState<InspectionCategory | "">(
     ""
   );
@@ -278,14 +281,16 @@ export default function InspectionsPage() {
               <DownloadSimple size={15} />
               <span>Export CSV</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setCreateOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D1A12] px-4 py-2 text-xs font-medium text-white hover:bg-[#14291C] active:scale-[0.98] transition shadow-sm"
-            >
-              <Plus size={14} weight="bold" />
-              <span>Mulai Inspeksi</span>
-            </button>
+            {canCreateInspection && (
+              <button
+                type="button"
+                onClick={() => setCreateOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D1A12] px-4 py-2 text-xs font-medium text-white hover:bg-[#14291C] active:scale-[0.98] transition shadow-sm"
+              >
+                <Plus size={14} weight="bold" />
+                <span>Mulai Inspeksi</span>
+              </button>
+            )}
           </>
         }
       />

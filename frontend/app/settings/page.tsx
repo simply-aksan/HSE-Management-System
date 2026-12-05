@@ -7,9 +7,10 @@ import {
   CheckCircle,
   ClockCounterClockwise,
   Database,
+  LockKey,
   SlidersHorizontal,
 } from "@phosphor-icons/react";
-import { getHealth, listActivity } from "@/lib/api";
+import { changePasswordApi, getHealth, listActivity } from "@/lib/api";
 import { getCached } from "@/lib/cache";
 import type { ActivityItem, HealthStatus } from "@/lib/types";
 import { KpiStrip } from "@/components/KpiStrip";
@@ -45,6 +46,11 @@ export default function SettingsPage() {
   const [workspaceName, setWorkspaceName] = useState("Plant Operations");
   const [targetCompliance, setTargetCompliance] = useState("80");
   const [defaultCapaDays, setDefaultCapaDays] = useState("3");
+
+  // Change Password State
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [changingPass, setChangingPass] = useState(false);
 
   useEffect(() => {
     try {
@@ -95,6 +101,29 @@ export default function SettingsPage() {
       });
     } catch {
       showToast("Gagal menyimpan preferensi lokal", { variant: "error" });
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentPassword || newPassword.length < 8) {
+      showToast("Password baru minimal 8 karakter", { variant: "error" });
+      return;
+    }
+    setChangingPass(true);
+    try {
+      const res = await changePasswordApi(currentPassword, newPassword);
+      setCurrentPassword("");
+      setNewPassword("");
+      showToast("Password diperbarui", { description: res.message });
+    } catch (err) {
+      showToast("Gagal mengganti password", {
+        description:
+          err instanceof Error ? err.message : "Password saat ini salah",
+        variant: "error",
+      });
+    } finally {
+      setChangingPass(false);
     }
   };
 
@@ -201,6 +230,59 @@ export default function SettingsPage() {
             </button>
           </form>
 
+          <form
+            onSubmit={handleChangePassword}
+            className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-4"
+          >
+            <div className="flex items-center gap-2">
+              <LockKey size={18} className="text-emerald-700" />
+              <h2 className="text-base font-semibold text-slate-900">
+                Keamanan Akun & Ganti Password
+              </h2>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium text-slate-700">
+                Password Saat Ini
+              </label>
+              <input
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="••••••••"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium text-slate-700">
+                Password Baru (min. 8 karakter)
+              </label>
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Minimal 8 karakter"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={changingPass}
+              className="w-full rounded-xl bg-[#0D1A12] px-4 py-2 text-xs font-medium text-white hover:bg-[#14291C] active:scale-[0.98] disabled:opacity-50 transition"
+            >
+              {changingPass ? "Menyimpan..." : "Perbarui Password"}
+            </button>
+
+            <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
+              <span>Pengiriman Email (SMTP):</span>
+              <span className="font-mono font-semibold text-slate-800">
+                {health?.smtp_configured ? "Aktif (SMTP)" : "Mode Console Lokal"}
+              </span>
+            </div>
+          </form>
+
           <div className="rounded-2xl bg-[#DCE8DC] p-6 space-y-3">
             <div className="flex items-center gap-2 text-[#112216]">
               <Database size={18} weight="bold" />
@@ -217,7 +299,8 @@ export default function SettingsPage() {
                 "backend/migrations/001_init.sql (Tabel inti K3)",
                 "backend/migrations/002_seed.sql (Data awal 8 minggu)",
                 "backend/migrations/003_permits.sql (Tabel Permit to Work)",
-                "Ganti DATABASE_URL di backend/.env saat demo online",
+                "backend/migrations/004_auth_and_evidence.sql (Auth & Foto Bukti)",
+                "Ganti DATABASE_URL & SMTP_* di backend/.env saat demo online",
               ].map((step) => (
                 <li key={step} className="flex items-start gap-2">
                   <CheckCircle

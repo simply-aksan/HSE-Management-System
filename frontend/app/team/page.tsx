@@ -23,6 +23,7 @@ import type {
   User,
   UserRole,
 } from "@/lib/types";
+import { useAuth } from "@/components/AuthProvider";
 import { KpiStrip } from "@/components/KpiStrip";
 import { PageHeader } from "@/components/PageHeader";
 import { SlideOverDrawer } from "@/components/SlideOverDrawer";
@@ -39,6 +40,8 @@ const ROLE_TABS: { value: UserRole | ""; label: string }[] = [
 
 export default function TeamPage() {
   const { showToast } = useToast();
+  const { hasRole } = useAuth();
+  const isAdmin = hasRole("admin");
   const [roleFilter, setRoleFilter] = useState<UserRole | "">("");
 
   const [users, setUsers] = useState<User[]>(
@@ -193,14 +196,20 @@ export default function TeamPage() {
         title="Tim & Peran Keselamatan (K3)"
         subtitle="Kelola struktur personel, departemen, hak persetujuan izin kerja, dan distribusi beban CAPA."
         actions={
-          <button
-            type="button"
-            onClick={() => setCreateOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D1A12] px-4 py-2 text-xs font-medium text-white hover:bg-[#14291C] active:scale-[0.98] transition shadow-sm"
-          >
-            <Plus size={14} weight="bold" />
-            <span>Tambah Anggota</span>
-          </button>
+          isAdmin ? (
+            <button
+              type="button"
+              onClick={() => setCreateOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D1A12] px-4 py-2 text-xs font-medium text-white hover:bg-[#14291C] active:scale-[0.98] transition shadow-sm"
+            >
+              <Plus size={14} weight="bold" />
+              <span>Tambah Anggota</span>
+            </button>
+          ) : (
+            <span className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-500">
+              Kelola peran khusus Admin
+            </span>
+          )
         }
       />
 
@@ -306,8 +315,10 @@ export default function TeamPage() {
                   return (
                     <tr
                       key={u.id}
-                      onClick={() => openEditDrawer(u)}
-                      className="cursor-pointer hover:bg-slate-50/80 transition-colors"
+                      onClick={() => isAdmin && openEditDrawer(u)}
+                      className={`${
+                        isAdmin ? "cursor-pointer hover:bg-slate-50/80" : ""
+                      } transition-colors`}
                     >
                       <td className="py-3.5 px-5">
                         <div className="flex items-center gap-3">
@@ -337,9 +348,13 @@ export default function TeamPage() {
                         {wl.openCapas} aktif
                       </td>
                       <td className="py-3.5 px-5 text-right">
-                        <span className="text-xs font-medium text-emerald-700 hover:underline">
-                          Ubah Peran
-                        </span>
+                        {isAdmin ? (
+                          <span className="text-xs font-medium text-emerald-700 hover:underline">
+                            Ubah Peran
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-400">Hanya lihat</span>
+                        )}
                       </td>
                     </tr>
                   );

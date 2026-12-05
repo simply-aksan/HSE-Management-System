@@ -11,6 +11,7 @@ import {
   GearSix,
   List,
   MagnifyingGlass,
+  SignOut,
   Sparkle,
   UsersThree,
   Warning,
@@ -20,7 +21,9 @@ import {
 import { getDashboardSummary, getHealth, prefetchCoreHSEData } from "@/lib/api";
 import { getCached } from "@/lib/cache";
 import type { DashboardSummary, HealthStatus } from "@/lib/types";
+import { isAuthRoute, useAuth } from "./AuthProvider";
 import { CommandPalette } from "./CommandPalette";
+import { ROLE_LABELS } from "./StatusBadge";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: ChartBar },
@@ -34,6 +37,8 @@ const NAV_ITEMS = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { user, loading: authLoading, logout } = useAuth();
+
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [health, setHealth] = useState<HealthStatus | null>(null);
@@ -42,7 +47,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     () => getCached<DashboardSummary>("dashboard") ?? null
   );
 
+  const onAuthPage = isAuthRoute(pathname);
+
   useEffect(() => {
+    if (onAuthPage || !user) return;
     for (const item of NAV_ITEMS) {
       router.prefetch(item.href);
     }
@@ -71,9 +79,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       active = false;
       clearInterval(timer);
     };
-  }, [router]);
+  }, [router, onAuthPage, user]);
 
   useEffect(() => {
+    if (onAuthPage || !user) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -82,10 +91,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [onAuthPage, user]);
+
+  if (onAuthPage) {
+    return <>{children}</>;
+  }
+
+  if (authLoading || !user) {
+    return (
+      <div className="min-h-[100dvh] flex items-center justify-center bg-[#09130C] text-emerald-100/70 text-xs font-mono">
+        Memuat sesi SafetixHSE...
+      </div>
+    );
+  }
 
   const openReportsCount = summary?.reports.open_count ?? 0;
   const overdueCount = summary?.actions.overdue_count ?? 0;
+  const initials = user.name
+    .split(" ")
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join("")
+    .toUpperCase();
 
   const navLinks = (onNavigate?: () => void) => (
     <nav className="flex flex-col gap-1">
@@ -137,7 +164,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const sidebarContent = (onNavigate?: () => void) => (
     <div className="flex h-full flex-col justify-between px-4 py-5">
       <div className="space-y-5">
-        {/* Brand Header with 3-bar emblem matching reference */}
         <Link
           href="/"
           onClick={onNavigate}
@@ -153,7 +179,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </span>
         </Link>
 
-        {/* Workspace Switcher Pill */}
         <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400 to-emerald-700 text-[#07120A]">
@@ -171,7 +196,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <CaretDown size={13} className="text-emerald-100/45 shrink-0" />
         </div>
 
-        {/* Search Trigger */}
         <button
           type="button"
           onClick={() => {
@@ -189,7 +213,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </kbd>
         </button>
 
-        {/* Navigation Section */}
         <div className="space-y-2">
           <p className="px-2 text-[10px] font-semibold uppercase tracking-widest text-emerald-100/35">
             Navigation
@@ -198,7 +221,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
 
-      {/* Bottom Status + Settings + User Account */}
+      {/* Bottom Settings, Status & Active Authenticated User */}
       <div className="space-y-2.5 pt-3 border-t border-white/10">
         <Link
           href="/settings"
@@ -244,22 +267,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </span>
         </div>
 
-        <div>
-          <p className="px-1 mb-2 text-[10px] font-semibold uppercase tracking-widest text-emerald-100/35">
-            User Account
-          </p>
-          <div className="flex items-center gap-2.5 px-1">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/30">
-              PH
-            </div>
-            <div className="min-w-0">
-              <div className="text-xs font-medium text-white truncate">
-                Pak Hendra
+        <div className="pt-1">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-400/30">
+                {initials || "US"}
               </div>
-              <div className="font-mono text-[10px] text-emerald-100/45 truncate">
-                #HSE-manager
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-white truncate">
+                  {user.name}
+                </div>
+                <div className="font-mono text-[10px] text-emerald-300/75 truncate">
+                  {ROLE_LABELS[user.role] ?? user.role}
+                </div>
               </div>
             </div>
+
+            <button
+              type="button"
+              onClick={logout}
+              title="Keluar (Logout)"
+              className="rounded-lg p-1.5 text-emerald-100/55 hover:bg-white/10 hover:text-rose-300 transition shrink-0"
+              aria-label="Keluar dari akun"
+            >
+              <SignOut size={16} />
+            </button>
           </div>
         </div>
       </div>
@@ -274,12 +306,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           "radial-gradient(520px circle at 0% 0%, rgba(34, 197, 94, 0.20), transparent 65%), radial-gradient(420px circle at 0% 100%, rgba(16, 185, 129, 0.08), transparent 60%)",
       }}
     >
-      {/* Desktop Dark Forest Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 no-print">
         {sidebarContent()}
       </aside>
 
-      {/* Mobile Dark Topbar */}
       <header className="lg:hidden sticky top-0 z-30 border-b border-white/10 bg-[#09130C]/95 backdrop-blur no-print">
         <div className="flex items-center justify-between px-4 py-3">
           <Link href="/" className="flex items-center gap-2">
@@ -317,7 +347,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </header>
 
-      {/* Rounded Bright Content Canvas */}
       <main className="flex-1 lg:pl-64 lg:py-2.5 lg:pr-2.5 flex flex-col">
         <div className="flex-1 bg-[#F7F9F8] lg:rounded-[26px] shadow-2xl shadow-black/40 border border-white/70">
           <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-7">

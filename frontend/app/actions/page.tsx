@@ -5,14 +5,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
+  Camera,
   DownloadSimple,
   Kanban,
   ListBullets,
   Plus,
   Wrench,
 } from "@phosphor-icons/react";
+import { useAuth } from "@/components/AuthProvider";
 import { KpiStrip } from "@/components/KpiStrip";
 import { PageHeader } from "@/components/PageHeader";
+import { PhotoUploadField } from "@/components/PhotoUploadField";
 import {
   actionCacheKey,
   createAction,
@@ -22,6 +25,7 @@ import {
   listReports,
   listUsers,
   reportCacheKey,
+  resolveAssetURL,
   updateActionStatus,
 } from "@/lib/api";
 import { getCached } from "@/lib/cache";
@@ -61,6 +65,9 @@ const KANBAN_COLUMNS: {
 
 export default function ActionsPage() {
   const { showToast } = useToast();
+  const { hasRole } = useAuth();
+  const canCreateOrUpdate = hasRole("admin", "hse_officer", "supervisor");
+  const canCloseAction = hasRole("admin", "hse_officer");
   const [viewMode, setViewMode] = useState<"list" | "kanban">("kanban");
   const [statusFilter, setStatusFilter] = useState<ActionStatus | "">("");
   const [priorityFilter, setPriorityFilter] = useState<ActionPriority | "">("");
@@ -104,6 +111,7 @@ export default function ActionsPage() {
   );
   const [nextStatus, setNextStatus] = useState<ActionStatus>("in_progress");
   const [verificationNotes, setVerificationNotes] = useState("");
+  const [evidencePhotoURL, setEvidencePhotoURL] = useState("");
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
   useEffect(() => {
@@ -188,6 +196,7 @@ export default function ActionsPage() {
     setEditingAction(act);
     setNextStatus(act.status);
     setVerificationNotes(act.verification_notes || "");
+    setEvidencePhotoURL(act.evidence_photo_url || "");
   }, []);
 
   useEffect(() => {
@@ -268,7 +277,8 @@ export default function ActionsPage() {
       const updated = await updateActionStatus(
         editingAction.id,
         nextStatus,
-        verificationNotes.trim()
+        verificationNotes.trim(),
+        evidencePhotoURL
       );
       setActions((prev) =>
         prev.map((a) => (a.id === editingAction.id ? updated : a))
@@ -350,14 +360,16 @@ export default function ActionsPage() {
               <DownloadSimple size={15} />
               <span>Export CSV</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setCreateOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D1A12] px-4 py-2 text-xs font-medium text-white hover:bg-[#14291C] active:scale-[0.98] transition shadow-sm"
-            >
-              <Plus size={14} weight="bold" />
-              <span>Tambah CAPA</span>
-            </button>
+            {canCreateOrUpdate && (
+              <button
+                type="button"
+                onClick={() => setCreateOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D1A12] px-4 py-2 text-xs font-medium text-white hover:bg-[#14291C] active:scale-[0.98] transition shadow-sm"
+              >
+                <Plus size={14} weight="bold" />
+                <span>Tambah CAPA</span>
+              </button>
+            )}
           </>
         }
       />
@@ -613,6 +625,12 @@ export default function ActionsPage() {
                       {isOverdue && (
                         <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-medium text-rose-700 ring-1 ring-inset ring-rose-600/20">
                           Terlambat
+                        </span>
+                      )}
+                      {act.evidence_photo_url && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                          <Camera size={12} />
+                          <span>Bukti Perbaikan</span>
                         </span>
                       )}
                     </div>
@@ -880,60 +898,98 @@ export default function ActionsPage() {
               </div>
             )}
 
-            <form
-              onSubmit={handleSaveStatus}
-              className="space-y-4 pt-4 border-t border-slate-200"
-            >
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-slate-700">
-                  Status Terbaru
-                </label>
-                <select
-                  value={nextStatus}
-                  onChange={(e) =>
-                    setNextStatus(e.target.value as ActionStatus)
-                  }
-                  className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+            {editingAction.evidence_photo_url && (
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Foto Bukti Perbaikan Tersimpan
+                </h3>
+                <a
+                  href={resolveAssetURL(editingAction.evidence_photo_url)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block rounded-xl overflow-hidden border border-slate-200"
                 >
-                  <option value="open">Open</option>
-                  <option value="in_progress">Dikerjakan</option>
-                  <option value="pending_verification">
-                    Menunggu Verifikasi
-                  </option>
-                  <option value="closed">Ditutup (Selesai)</option>
-                </select>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={resolveAssetURL(editingAction.evidence_photo_url)}
+                    alt="Bukti perbaikan CAPA"
+                    className="w-full max-h-56 object-cover"
+                  />
+                </a>
               </div>
+            )}
 
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-slate-700">
-                  Catatan Perbaikan / Verifikasi
-                </label>
-                <textarea
-                  rows={3}
-                  value={verificationNotes}
-                  onChange={(e) => setVerificationNotes(e.target.value)}
-                  placeholder="Tuliskan hasil perbaikan atau catatan verifikasi HSE officer..."
-                  className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+            {canCreateOrUpdate ? (
+              <form
+                onSubmit={handleSaveStatus}
+                className="space-y-4 pt-4 border-t border-slate-200"
+              >
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-slate-700">
+                    Status Terbaru
+                  </label>
+                  <select
+                    value={nextStatus}
+                    onChange={(e) =>
+                      setNextStatus(e.target.value as ActionStatus)
+                    }
+                    className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                  >
+                    <option value="open">Open</option>
+                    <option value="in_progress">Dikerjakan</option>
+                    <option value="pending_verification">
+                      Menunggu Verifikasi
+                    </option>
+                    <option value="closed" disabled={!canCloseAction}>
+                      Ditutup (Selesai)
+                      {!canCloseAction ? " — khusus HSE Officer/Admin" : ""}
+                    </option>
+                  </select>
+                </div>
+
+                <PhotoUploadField
+                  label="Unggah Foto Bukti Perbaikan (After)"
+                  value={evidencePhotoURL}
+                  onChange={setEvidencePhotoURL}
+                  helperText="Lampirkan foto hasil perbaikan agar HSE Officer dapat memverifikasi"
                 />
-              </div>
 
-              <div className="flex justify-end gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setEditingAction(null)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={updatingStatus}
-                  className="rounded-xl bg-[#0D1A12] px-4 py-2 text-sm font-medium text-white hover:bg-[#14291C] active:scale-[0.98] disabled:opacity-50"
-                >
-                  {updatingStatus ? "Menyimpan..." : "Simpan Status"}
-                </button>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-slate-700">
+                    Catatan Perbaikan / Verifikasi
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={verificationNotes}
+                    onChange={(e) => setVerificationNotes(e.target.value)}
+                    placeholder="Tuliskan hasil perbaikan atau catatan verifikasi HSE officer..."
+                    className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingAction(null)}
+                    className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={updatingStatus}
+                    className="rounded-xl bg-[#0D1A12] px-4 py-2 text-sm font-medium text-white hover:bg-[#14291C] active:scale-[0.98] disabled:opacity-50"
+                  >
+                    {updatingStatus ? "Menyimpan..." : "Simpan Status"}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
+                Mode baca: hanya Supervisor, HSE Officer, atau Admin yang dapat
+                memperbarui progres CAPA.
               </div>
-            </form>
+            )}
           </div>
         )}
       </SlideOverDrawer>

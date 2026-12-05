@@ -5,14 +5,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
+  Camera,
   DownloadSimple,
   GitBranch,
   Plus,
   Warning,
   Wrench,
 } from "@phosphor-icons/react";
+import { useAuth } from "@/components/AuthProvider";
 import { KpiStrip } from "@/components/KpiStrip";
 import { PageHeader } from "@/components/PageHeader";
+import { PhotoUploadField } from "@/components/PhotoUploadField";
 import {
   actionCacheKey,
   createReport,
@@ -20,6 +23,7 @@ import {
   listReports,
   listUsers,
   reportCacheKey,
+  resolveAssetURL,
   updateReportStatus,
 } from "@/lib/api";
 import { getCached } from "@/lib/cache";
@@ -53,6 +57,8 @@ const TYPE_TABS: { value: ReportType | ""; label: string }[] = [
 
 export default function ReportsPage() {
   const { showToast } = useToast();
+  const { user, hasRole } = useAuth();
+  const canManageStatus = hasRole("admin", "hse_officer", "supervisor");
   const [typeFilter, setTypeFilter] = useState<ReportType | "">("");
   const [statusFilter, setStatusFilter] = useState<ReportStatus | "">("");
 
@@ -86,6 +92,7 @@ export default function ReportsPage() {
   const [formSeverity, setFormSeverity] = useState<Severity>("medium");
   const [formDescription, setFormDescription] = useState("");
   const [formReportedBy, setFormReportedBy] = useState("");
+  const [formPhotoURL, setFormPhotoURL] = useState("");
 
   const [focusId, setFocusId] = useState<string | null>(null);
 
@@ -127,10 +134,12 @@ export default function ReportsPage() {
   }, [loadData]);
 
   useEffect(() => {
-    if (users.length > 0 && !formReportedBy) {
+    if (user && !formReportedBy) {
+      setFormReportedBy(user.id);
+    } else if (users.length > 0 && !formReportedBy) {
       setFormReportedBy(users[0].id);
     }
-  }, [users, formReportedBy]);
+  }, [users, user, formReportedBy]);
 
   useEffect(() => {
     if (focusId && reports.length > 0) {
@@ -203,11 +212,13 @@ export default function ReportsPage() {
         location: formLocation.trim(),
         severity: formSeverity,
         reported_by: formReportedBy,
+        evidence_photo_url: formPhotoURL,
       });
       setFormTitle("");
       setFormLocation("");
       setFormDescription("");
       setFormSeverity("medium");
+      setFormPhotoURL("");
       setCreateOpen(false);
       await loadData();
       showToast("Laporan keselamatan disimpan", {
@@ -422,6 +433,12 @@ export default function ReportsPage() {
                           <span>{linkedCapas.length} CAPA</span>
                         </span>
                       )}
+                      {rpt.evidence_photo_url && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                          <Camera size={12} />
+                          <span>Foto Bukti</span>
+                        </span>
+                      )}
                     </div>
 
                     <h2 className="text-base font-semibold text-slate-900">
@@ -439,38 +456,40 @@ export default function ReportsPage() {
                     </div>
                   </div>
 
-                  <div
-                    className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0 pt-2 lg:pt-0"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <select
-                      aria-label={`Ubah status ${rpt.report_code}`}
-                      value={rpt.status}
-                      disabled={updatingId === rpt.id}
-                      onChange={(e) =>
-                        void handleStatusChange(
-                          rpt.id,
-                          e.target.value as ReportStatus
-                        )
-                      }
-                      className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:outline-none disabled:opacity-50"
+                  {canManageStatus && (
+                    <div
+                      className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0 pt-2 lg:pt-0"
+                      onClick={(e) => e.stopPropagation()}
                     >
-                      <option value="open">Status: Open</option>
-                      <option value="investigating">Status: Investigasi</option>
-                      <option value="action_required">
-                        Status: Perlu Tindakan
-                      </option>
-                      <option value="closed">Status: Selesai</option>
-                    </select>
+                      <select
+                        aria-label={`Ubah status ${rpt.report_code}`}
+                        value={rpt.status}
+                        disabled={updatingId === rpt.id}
+                        onChange={(e) =>
+                          void handleStatusChange(
+                            rpt.id,
+                            e.target.value as ReportStatus
+                          )
+                        }
+                        className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:outline-none disabled:opacity-50"
+                      >
+                        <option value="open">Status: Open</option>
+                        <option value="investigating">Status: Investigasi</option>
+                        <option value="action_required">
+                          Status: Perlu Tindakan
+                        </option>
+                        <option value="closed">Status: Selesai</option>
+                      </select>
 
-                    <Link
-                      href={`/actions?new=1&source_type=safety_report&source_id=${rpt.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 active:scale-[0.98]"
-                    >
-                      <Wrench size={14} />
-                      <span>Buat CAPA</span>
-                    </Link>
-                  </div>
+                      <Link
+                        href={`/actions?new=1&source_type=safety_report&source_id=${rpt.id}`}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 active:scale-[0.98]"
+                      >
+                        <Wrench size={14} />
+                        <span>Buat CAPA</span>
+                      </Link>
+                    </div>
+                  )}
                 </div>
               </article>
             );
@@ -529,31 +548,54 @@ export default function ReportsPage() {
               </p>
             </div>
 
-            <div className="space-y-2">
-              <label
-                htmlFor="drawer-report-status"
-                className="text-xs font-semibold uppercase tracking-wide text-slate-500 block"
-              >
-                Perbarui Status Penanganan
-              </label>
-              <select
-                id="drawer-report-status"
-                value={selectedReport.status}
-                disabled={updatingId === selectedReport.id}
-                onChange={(e) =>
-                  void handleStatusChange(
-                    selectedReport.id,
-                    e.target.value as ReportStatus
-                  )
-                }
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus:border-emerald-600 focus:outline-none"
-              >
-                <option value="open">Open</option>
-                <option value="investigating">Investigasi</option>
-                <option value="action_required">Perlu Tindakan</option>
-                <option value="closed">Selesai (Closed)</option>
-              </select>
-            </div>
+            {selectedReport.evidence_photo_url && (
+              <div className="space-y-2">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Foto Bukti Lapangan
+                </h3>
+                <a
+                  href={resolveAssetURL(selectedReport.evidence_photo_url)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block rounded-xl overflow-hidden border border-slate-200"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={resolveAssetURL(selectedReport.evidence_photo_url)}
+                    alt="Foto bukti temuan"
+                    className="w-full max-h-60 object-cover hover:opacity-95 transition"
+                  />
+                </a>
+              </div>
+            )}
+
+            {canManageStatus && (
+              <div className="space-y-2">
+                <label
+                  htmlFor="drawer-report-status"
+                  className="text-xs font-semibold uppercase tracking-wide text-slate-500 block"
+                >
+                  Perbarui Status Penanganan
+                </label>
+                <select
+                  id="drawer-report-status"
+                  value={selectedReport.status}
+                  disabled={updatingId === selectedReport.id}
+                  onChange={(e) =>
+                    void handleStatusChange(
+                      selectedReport.id,
+                      e.target.value as ReportStatus
+                    )
+                  }
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus:border-emerald-600 focus:outline-none"
+                >
+                  <option value="open">Open</option>
+                  <option value="investigating">Investigasi</option>
+                  <option value="action_required">Perlu Tindakan</option>
+                  <option value="closed">Selesai (Closed)</option>
+                </select>
+              </div>
+            )}
 
             {/* Traceability Audit Thread */}
             <div className="pt-4 border-t border-slate-200 space-y-3">
@@ -724,6 +766,13 @@ export default function ReportsPage() {
               className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
             />
           </div>
+
+          <PhotoUploadField
+            label="Foto Bukti Kondisi Lapangan (Opsional)"
+            value={formPhotoURL}
+            onChange={setFormPhotoURL}
+            helperText="Maksimal 5 MB · Berguna sebagai bukti sebelum perbaikan"
+          />
 
           <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-100">
             <button

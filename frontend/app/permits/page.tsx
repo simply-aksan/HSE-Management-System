@@ -26,6 +26,7 @@ import type {
   User,
   WorkPermit,
 } from "@/lib/types";
+import { useAuth } from "@/components/AuthProvider";
 import { KpiStrip } from "@/components/KpiStrip";
 import { PageHeader } from "@/components/PageHeader";
 import { SlideOverDrawer } from "@/components/SlideOverDrawer";
@@ -47,6 +48,9 @@ const STATUS_TABS: { value: PermitStatus | ""; label: string }[] = [
 
 export default function PermitsPage() {
   const { showToast } = useToast();
+  const { hasRole } = useAuth();
+  const canRequestPermit = hasRole("admin", "hse_officer", "supervisor");
+  const canApprovePermit = hasRole("admin", "hse_officer");
   const [statusFilter, setStatusFilter] = useState<PermitStatus | "">("");
 
   const [permits, setPermits] = useState<WorkPermit[]>(
@@ -270,14 +274,16 @@ export default function PermitsPage() {
               <DownloadSimple size={15} />
               <span>Export CSV</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setCreateOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D1A12] px-4 py-2 text-xs font-medium text-white hover:bg-[#14291C] active:scale-[0.98] transition shadow-sm"
-            >
-              <Plus size={14} weight="bold" />
-              <span>Ajukan Izin Kerja</span>
-            </button>
+            {canRequestPermit && (
+              <button
+                type="button"
+                onClick={() => setCreateOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D1A12] px-4 py-2 text-xs font-medium text-white hover:bg-[#14291C] active:scale-[0.98] transition shadow-sm"
+              >
+                <Plus size={14} weight="bold" />
+                <span>Ajukan Izin Kerja</span>
+              </button>
+            )}
           </>
         }
       />
@@ -481,55 +487,64 @@ export default function PermitsPage() {
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Keputusan & Siklus Izin Kerja
               </p>
-              <div className="flex flex-wrap gap-2.5">
-                {selectedPermit.status === "pending_approval" && (
-                  <>
+              {!canApprovePermit ? (
+                <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+                  Hanya <strong>HSE Officer</strong> atau <strong>Admin</strong>{" "}
+                  yang memiliki otoritas menyetujui, menolak, atau menutup Izin
+                  Kerja.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-2.5">
+                  {selectedPermit.status === "pending_approval" && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={updatingId === selectedPermit.id}
+                        onClick={() =>
+                          void handleStatusUpdate(selectedPermit.id, "approved")
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-50"
+                      >
+                        <CheckCircle size={16} weight="bold" />
+                        <span>Setujui Izin Kerja</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={updatingId === selectedPermit.id}
+                        onClick={() =>
+                          void handleStatusUpdate(selectedPermit.id, "rejected")
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-medium text-rose-800 hover:bg-rose-100 active:scale-[0.98] disabled:opacity-50"
+                      >
+                        <XCircle size={16} weight="bold" />
+                        <span>Tolak Pengajuan</span>
+                      </button>
+                    </>
+                  )}
+
+                  {selectedPermit.status === "approved" && (
                     <button
                       type="button"
                       disabled={updatingId === selectedPermit.id}
                       onClick={() =>
-                        void handleStatusUpdate(selectedPermit.id, "approved")
+                        void handleStatusUpdate(selectedPermit.id, "closed")
                       }
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-medium text-white hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D1A12] px-4 py-2 text-xs font-medium text-white hover:bg-[#14291C] active:scale-[0.98] disabled:opacity-50"
                     >
                       <CheckCircle size={16} weight="bold" />
-                      <span>Setujui Izin Kerja</span>
+                      <span>Tutup Izin (Pekerjaan Selesai)</span>
                     </button>
-                    <button
-                      type="button"
-                      disabled={updatingId === selectedPermit.id}
-                      onClick={() =>
-                        void handleStatusUpdate(selectedPermit.id, "rejected")
-                      }
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-medium text-rose-800 hover:bg-rose-100 active:scale-[0.98] disabled:opacity-50"
-                    >
-                      <XCircle size={16} weight="bold" />
-                      <span>Tolak Pengajuan</span>
-                    </button>
-                  </>
-                )}
+                  )}
 
-                {selectedPermit.status === "approved" && (
-                  <button
-                    type="button"
-                    disabled={updatingId === selectedPermit.id}
-                    onClick={() =>
-                      void handleStatusUpdate(selectedPermit.id, "closed")
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D1A12] px-4 py-2 text-xs font-medium text-white hover:bg-[#14291C] active:scale-[0.98] disabled:opacity-50"
-                  >
-                    <CheckCircle size={16} weight="bold" />
-                    <span>Tutup Izin (Pekerjaan Selesai)</span>
-                  </button>
-                )}
-
-                {(selectedPermit.status === "closed" ||
-                  selectedPermit.status === "rejected") && (
-                  <p className="text-xs text-slate-500">
-                    Izin kerja ini sudah berstatus final ({selectedPermit.status}).
-                  </p>
-                )}
-              </div>
+                  {(selectedPermit.status === "closed" ||
+                    selectedPermit.status === "rejected") && (
+                    <p className="text-xs text-slate-500">
+                      Izin kerja ini sudah berstatus final (
+                      {selectedPermit.status}).
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         )}
