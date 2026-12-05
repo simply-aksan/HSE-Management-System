@@ -1,7 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, Wrench, X } from "@phosphor-icons/react";
+import {
+  ArrowUpRight,
+  DownloadSimple,
+  Kanban,
+  ListBullets,
+  Plus,
+  Wrench,
+} from "@phosphor-icons/react";
 import {
   actionCacheKey,
   createAction,
@@ -14,6 +22,7 @@ import {
   updateActionStatus,
 } from "@/lib/api";
 import { getCached } from "@/lib/cache";
+import { downloadCSV } from "@/lib/export";
 import type {
   ActionPriority,
   ActionSourceType,
@@ -29,8 +38,27 @@ import {
   formatDateID,
   formatDateTimeID,
 } from "@/components/StatusBadge";
+import { SlideOverDrawer } from "@/components/SlideOverDrawer";
+import { useToast } from "@/components/ToastProvider";
+
+const KANBAN_COLUMNS: {
+  status: ActionStatus;
+  label: string;
+  dotColor: string;
+}[] = [
+  { status: "open", label: "Open", dotColor: "bg-amber-500" },
+  { status: "in_progress", label: "Dikerjakan", dotColor: "bg-sky-500" },
+  {
+    status: "pending_verification",
+    label: "Verifikasi",
+    dotColor: "bg-orange-500",
+  },
+  { status: "closed", label: "Ditutup", dotColor: "bg-emerald-600" },
+];
 
 export default function ActionsPage() {
+  const { showToast } = useToast();
+  const [viewMode, setViewMode] = useState<"list" | "kanban">("kanban");
   const [statusFilter, setStatusFilter] = useState<ActionStatus | "">("");
   const [priorityFilter, setPriorityFilter] = useState<ActionPriority | "">("");
 
@@ -51,8 +79,10 @@ export default function ActionsPage() {
     () => getCached<CorrectiveAction[]>(actionCacheKey()) === undefined
   );
   const [error, setError] = useState<string | null>(null);
+  const [todayISO, setTodayISO] = useState("");
+  const [focusId, setFocusId] = useState<string | null>(null);
 
-  // Modal Create CAPA
+  // Drawer Create CAPA
   const [createOpen, setCreateOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -64,9 +94,8 @@ export default function ActionsPage() {
   const [assignedTo, setAssignedTo] = useState("");
   const [priority, setPriority] = useState<ActionPriority>("high");
   const [dueDate, setDueDate] = useState("");
-  const [todayISO, setTodayISO] = useState("");
 
-  // Modal Update Status & Verification Notes
+  // Drawer Update Status & Verification Notes
   const [editingAction, setEditingAction] = useState<CorrectiveAction | null>(
     null
   );
@@ -93,6 +122,8 @@ export default function ActionsPage() {
     if (sid) {
       setSourceId(sid);
     }
+    const f = params.get("focus");
+    if (f) setFocusId(f);
   }, []);
 
   const loadData = useCallback(async () => {
@@ -127,7 +158,7 @@ export default function ActionsPage() {
   }, [statusFilter, priorityFilter]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
   useEffect(() => {
@@ -137,13 +168,9 @@ export default function ActionsPage() {
     }
   }, [users, assignedTo]);
 
-  // Sinkronkan default sourceId saat daftar report/inspection tersedia
   useEffect(() => {
     if (sourceType === "safety_report") {
-      if (
-        reports.length > 0 &&
-        !reports.some((r) => r.id === sourceId)
-      ) {
+      if (reports.length > 0 && !reports.some((r) => r.id === sourceId)) {
         setSourceId(reports[0].id);
       }
     } else if (
@@ -153,6 +180,22 @@ export default function ActionsPage() {
       setSourceId(inspections[0].id);
     }
   }, [sourceType, reports, inspections, sourceId]);
+
+  const openUpdateDrawer = useCallback((act: CorrectiveAction) => {
+    setEditingAction(act);
+    setNextStatus(act.status);
+    setVerificationNotes(act.verification_notes || "");
+  }, []);
+
+  useEffect(() => {
+    if (focusId && actions.length > 0) {
+      const found = actions.find((a) => a.id === focusId);
+      if (found) {
+        openUpdateDrawer(found);
+        setFocusId(null);
+      }
+    }
+  }, [focusId, actions, openUpdateDrawer]);
 
   const userMap = useMemo(() => {
     const m: Record<string, string> = {};
@@ -177,13 +220,15 @@ export default function ActionsPage() {
     setFormError(null);
 
     if (!title.trim() || !sourceId || !assignedTo || !dueDate) {
-      setFormError("Judul, sumber temuan, PIC, dan tenggat waktu wajib diisi.");
+      setFormError(
+        "Judul, sumber temuan, PIC, dan tenggat waktu wajib diisi."
+      );
       return;
     }
 
     setSubmitting(true);
     try {
-      await createAction({
+      const created = await createAction({
         title: title.trim(),
         description: description.trim(),
         source_type: sourceType,
@@ -198,6 +243,11 @@ export default function ActionsPage() {
       setDescription("");
       setCreateOpen(false);
       await loadData();
+      showToast("Corrective Action dibuat", {
+        description: `${created.action_code} ditugaskan ke ${
+          userMap[created.assigned_to] || "PIC"
+        }`,
+      });
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Gagal membuat corrective action"
@@ -205,12 +255,6 @@ export default function ActionsPage() {
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const openUpdateModal = (act: CorrectiveAction) => {
-    setEditingAction(act);
-    setNextStatus(act.status);
-    setVerificationNotes(act.verification_notes || "");
   };
 
   const handleSaveStatus = async (e: React.FormEvent) => {
@@ -227,14 +271,57 @@ export default function ActionsPage() {
         prev.map((a) => (a.id === editingAction.id ? updated : a))
       );
       setEditingAction(null);
+      showToast("Progres CAPA disimpan", {
+        description: `${updated.action_code} → ${nextStatus}`,
+      });
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Gagal memperbarui status CAPA"
-      );
+      showToast("Gagal memperbarui CAPA", {
+        description:
+          err instanceof Error ? err.message : "Terjadi kesalahan server",
+        variant: "error",
+      });
     } finally {
       setUpdatingStatus(false);
     }
   };
+
+  const handleExportCSV = () => {
+    downloadCSV(
+      `safetix-capa-${new Date().toISOString().slice(0, 10)}.csv`,
+      [
+        "Kode",
+        "Judul",
+        "Sumber",
+        "Prioritas",
+        "Status",
+        "PIC",
+        "Tenggat",
+        "Catatan Verifikasi",
+      ],
+      actions.map((act) => [
+        act.action_code,
+        act.title,
+        act.source_type === "safety_report" && act.safety_report_id
+          ? reportCodeMap[act.safety_report_id] || act.safety_report_id
+          : act.inspection_id
+          ? inspectionCodeMap[act.inspection_id] || act.inspection_id
+          : "-",
+        act.priority,
+        act.status,
+        userMap[act.assigned_to] || act.assigned_to,
+        act.due_date,
+        act.verification_notes,
+      ])
+    );
+    showToast("CSV CAPA diunduh", { variant: "info" });
+  };
+
+  const getSourceLabel = (act: CorrectiveAction) =>
+    act.source_type === "safety_report" && act.safety_report_id
+      ? reportCodeMap[act.safety_report_id] || act.safety_report_id
+      : act.inspection_id
+      ? inspectionCodeMap[act.inspection_id] || act.inspection_id
+      : "-";
 
   return (
     <div className="space-y-6">
@@ -248,67 +335,111 @@ export default function ActionsPage() {
             Corrective Action Tracking (CAPA)
           </h1>
           <p className="mt-1 text-sm text-slate-600 max-w-[65ch]">
-            Kelola penugasan perbaikan dari temuan laporan insiden maupun
-            inspeksi hingga verifikasi penutupan selesai.
+            Pantau alur perbaikan dari Open hingga Ditutup lewat tampilan papan
+            Kanban atau daftar terperinci.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setCreateOpen(true)}
-          className="inline-flex items-center gap-2 self-start sm:self-auto rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 active:scale-[0.98] transition"
-        >
-          <Plus size={16} weight="bold" />
-          <span>Tambah CAPA</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 no-print">
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            disabled={actions.length === 0}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 active:scale-[0.98] disabled:opacity-40 transition"
+          >
+            <DownloadSimple size={16} />
+            <span>Export CSV</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCreateOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 active:scale-[0.98] transition shadow-sm"
+          >
+            <Plus size={16} weight="bold" />
+            <span>Tambah CAPA</span>
+          </button>
+        </div>
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center gap-2">
-          <label
-            htmlFor="capa-status"
-            className="text-xs font-medium text-slate-600"
+      {/* Controls: View Toggle + Filters */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 self-start">
+          <button
+            type="button"
+            onClick={() => setViewMode("kanban")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              viewMode === "kanban"
+                ? "bg-slate-900 text-white"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
           >
-            Status:
-          </label>
-          <select
-            id="capa-status"
-            value={statusFilter}
-            onChange={(e) =>
-              setStatusFilter(e.target.value as ActionStatus | "")
-            }
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:outline-none"
+            <Kanban size={15} />
+            <span>Papan Kanban</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("list")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              viewMode === "list"
+                ? "bg-slate-900 text-white"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
           >
-            <option value="">Semua Status</option>
-            <option value="open">Open</option>
-            <option value="in_progress">Dikerjakan</option>
-            <option value="pending_verification">Menunggu Verifikasi</option>
-            <option value="closed">Ditutup</option>
-          </select>
+            <ListBullets size={15} />
+            <span>Daftar</span>
+          </button>
         </div>
 
-        <div className="flex items-center gap-2">
-          <label
-            htmlFor="capa-priority"
-            className="text-xs font-medium text-slate-600"
-          >
-            Prioritas:
-          </label>
-          <select
-            id="capa-priority"
-            value={priorityFilter}
-            onChange={(e) =>
-              setPriorityFilter(e.target.value as ActionPriority | "")
-            }
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:outline-none"
-          >
-            <option value="">Semua Prioritas</option>
-            <option value="urgent">Urgent</option>
-            <option value="high">High</option>
-            <option value="medium">Medium</option>
-            <option value="low">Low</option>
-          </select>
+        <div className="flex flex-wrap items-center gap-3">
+          {viewMode === "list" && (
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="capa-status"
+                className="text-xs font-medium text-slate-600"
+              >
+                Status:
+              </label>
+              <select
+                id="capa-status"
+                value={statusFilter}
+                onChange={(e) =>
+                  setStatusFilter(e.target.value as ActionStatus | "")
+                }
+                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:outline-none"
+              >
+                <option value="">Semua Status</option>
+                <option value="open">Open</option>
+                <option value="in_progress">Dikerjakan</option>
+                <option value="pending_verification">
+                  Menunggu Verifikasi
+                </option>
+                <option value="closed">Ditutup</option>
+              </select>
+            </div>
+          )}
+
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor="capa-priority"
+              className="text-xs font-medium text-slate-600"
+            >
+              Prioritas:
+            </label>
+            <select
+              id="capa-priority"
+              value={priorityFilter}
+              onChange={(e) =>
+                setPriorityFilter(e.target.value as ActionPriority | "")
+              }
+              className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:outline-none"
+            >
+              <option value="">Semua Prioritas</option>
+              <option value="urgent">Urgent</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -318,13 +449,13 @@ export default function ActionsPage() {
         </div>
       )}
 
-      {/* List */}
+      {/* Content */}
       {loading ? (
-        <div className="space-y-3 animate-pulse">
-          {[0, 1, 2].map((i) => (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 animate-pulse">
+          {[0, 1, 2, 3].map((i) => (
             <div
               key={i}
-              className="h-28 rounded-2xl border border-slate-200 bg-white"
+              className="h-64 rounded-2xl border border-slate-200 bg-white"
             />
           ))}
         </div>
@@ -338,24 +469,92 @@ export default function ActionsPage() {
             Tambahkan CAPA baru dari temuan laporan atau inspeksi.
           </p>
         </div>
+      ) : viewMode === "kanban" ? (
+        /* Kanban Board View */
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
+          {KANBAN_COLUMNS.map((col) => {
+            const colItems = actions.filter((a) => a.status === col.status);
+            return (
+              <section
+                key={col.status}
+                className="rounded-2xl border border-slate-200/90 bg-slate-100/70 p-3.5 space-y-3"
+              >
+                <div className="flex items-center justify-between px-1">
+                  <div className="flex items-center gap-2">
+                    <span className={`h-2 w-2 rounded-full ${col.dotColor}`} />
+                    <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-700">
+                      {col.label}
+                    </h2>
+                  </div>
+                  <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200">
+                    {colItems.length}
+                  </span>
+                </div>
+
+                {colItems.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-slate-200 bg-white/60 px-3 py-6 text-center text-[11px] text-slate-400">
+                    Kosong
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {colItems.map((act) => {
+                      const isOverdue =
+                        todayISO !== "" &&
+                        act.status !== "closed" &&
+                        act.due_date < todayISO;
+                      return (
+                        <button
+                          key={act.id}
+                          type="button"
+                          onClick={() => openUpdateDrawer(act)}
+                          className="w-full text-left rounded-xl border border-slate-200 bg-white p-3.5 space-y-2 hover:border-emerald-600/40 hover:shadow-sm active:scale-[0.99] transition"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-[11px] font-semibold text-slate-500">
+                              {act.action_code}
+                            </span>
+                            <ActionPriorityBadge priority={act.priority} />
+                          </div>
+                          <p className="text-sm font-medium text-slate-900 leading-snug">
+                            {act.title}
+                          </p>
+                          <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100">
+                            <span className="truncate">
+                              {userMap[act.assigned_to] || act.assigned_to}
+                            </span>
+                            <span
+                              className={`font-mono shrink-0 ${
+                                isOverdue
+                                  ? "text-rose-700 font-semibold"
+                                  : "text-slate-500"
+                              }`}
+                            >
+                              {formatDateID(act.due_date)}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+        </div>
       ) : (
+        /* List View */
         <div className="space-y-3">
           {actions.map((act) => {
             const isOverdue =
               todayISO !== "" &&
               act.status !== "closed" &&
               act.due_date < todayISO;
-            const sourceLabel =
-              act.source_type === "safety_report" && act.safety_report_id
-                ? reportCodeMap[act.safety_report_id] || act.safety_report_id
-                : act.inspection_id
-                ? inspectionCodeMap[act.inspection_id] || act.inspection_id
-                : "-";
 
             return (
               <article
                 key={act.id}
-                className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-slate-300"
+                onClick={() => openUpdateDrawer(act)}
+                className="cursor-pointer rounded-2xl border border-slate-200/90 bg-white p-5 transition hover:border-emerald-600/40 hover:shadow-sm"
               >
                 <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
                   <div className="space-y-2 min-w-0">
@@ -382,7 +581,7 @@ export default function ActionsPage() {
                     )}
 
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 pt-1">
-                      <span>Sumber: {sourceLabel}</span>
+                      <span>Sumber: {getSourceLabel(act)}</span>
                       <span>
                         PIC: {userMap[act.assigned_to] || act.assigned_to}
                       </span>
@@ -405,8 +604,11 @@ export default function ActionsPage() {
 
                   <button
                     type="button"
-                    onClick={() => openUpdateModal(act)}
-                    className="self-start shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 active:scale-[0.98]"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openUpdateDrawer(act);
+                    }}
+                    className="self-start shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 active:scale-[0.98]"
                   >
                     Perbarui Progres
                   </button>
@@ -417,190 +619,225 @@ export default function ActionsPage() {
         </div>
       )}
 
-      {/* Modal Tambah CAPA */}
-      {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-              <h2 className="text-base font-semibold text-slate-900">
-                Buat Corrective Action (CAPA)
-              </h2>
-              <button
-                type="button"
-                onClick={() => setCreateOpen(false)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+      {/* Slide-Over Tambah CAPA */}
+      <SlideOverDrawer
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        subtitle="TINDAK LANJUT PERBAIKAN"
+        title="Buat Corrective Action (CAPA)"
+      >
+        <form onSubmit={handleCreate} className="space-y-4">
+          {formError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+              {formError}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium text-slate-700">
+                Sumber Temuan
+              </label>
+              <select
+                value={sourceType}
+                onChange={(e) =>
+                  setSourceType(e.target.value as ActionSourceType)
+                }
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               >
-                <X size={18} />
-              </button>
+                <option value="safety_report">Laporan Kejadian/Hazard</option>
+                <option value="inspection">Hasil Inspeksi</option>
+              </select>
             </div>
 
-            <form onSubmit={handleCreate} className="p-6 space-y-4">
-              {formError && (
-                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
-                  {formError}
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-slate-700">
-                    Sumber Temuan
-                  </label>
-                  <select
-                    value={sourceType}
-                    onChange={(e) =>
-                      setSourceType(e.target.value as ActionSourceType)
-                    }
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
-                  >
-                    <option value="safety_report">Laporan Kejadian/Hazard</option>
-                    <option value="inspection">Hasil Inspeksi</option>
-                  </select>
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-slate-700">
-                    Prioritas
-                  </label>
-                  <select
-                    value={priority}
-                    onChange={(e) =>
-                      setPriority(e.target.value as ActionPriority)
-                    }
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
-                  >
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
-                    <option value="urgent">Urgent</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-slate-700">
-                  Referensi Dokumen Sumber
-                </label>
-                <select
-                  value={sourceId}
-                  onChange={(e) => setSourceId(e.target.value)}
-                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
-                >
-                  {sourceType === "safety_report"
-                    ? reports.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.report_code} — {r.title}
-                        </option>
-                      ))
-                    : inspections.map((ins) => (
-                        <option key={ins.id} value={ins.id}>
-                          {ins.inspection_code} — {ins.title}
-                        </option>
-                      ))}
-                </select>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-slate-700">
-                  Judul Tindakan Perbaikan
-                </label>
-                <input
-                  type="text"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Contoh: Pasang pelindung kabel dan rambu peringatan"
-                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-slate-700">
-                    Penanggung Jawab (PIC)
-                  </label>
-                  <select
-                    value={assignedTo}
-                    onChange={(e) => setAssignedTo(e.target.value)}
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
-                  >
-                    {users.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name} ({u.department || u.role})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-slate-700">
-                    Tenggat Waktu
-                  </label>
-                  <input
-                    type="date"
-                    value={dueDate}
-                    onChange={(e) => setDueDate(e.target.value)}
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-slate-700">
-                  Detail Instruksi Perbaikan
-                </label>
-                <textarea
-                  rows={3}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Langkah perbaikan teknis yang harus dilakukan..."
-                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setCreateOpen(false)}
-                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-50"
-                >
-                  {submitting ? "Menyimpan..." : "Simpan CAPA"}
-                </button>
-              </div>
-            </form>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium text-slate-700">
+                Prioritas
+              </label>
+              <select
+                value={priority}
+                onChange={(e) =>
+                  setPriority(e.target.value as ActionPriority)
+                }
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              >
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="urgent">Urgent</option>
+              </select>
+            </div>
           </div>
-        </div>
-      )}
 
-      {/* Modal Update Progres CAPA */}
-      {editingAction && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-              <div>
-                <p className="font-mono text-xs text-slate-500">
-                  {editingAction.action_code}
-                </p>
-                <h2 className="text-base font-semibold text-slate-900">
-                  Perbarui Progres CAPA
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingAction(null)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-medium text-slate-700">
+              Referensi Dokumen Sumber
+            </label>
+            <select
+              value={sourceId}
+              onChange={(e) => setSourceId(e.target.value)}
+              className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+            >
+              {sourceType === "safety_report"
+                ? reports.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.report_code} — {r.title}
+                    </option>
+                  ))
+                : inspections.map((ins) => (
+                    <option key={ins.id} value={ins.id}>
+                      {ins.inspection_code} — {ins.title}
+                    </option>
+                  ))}
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-medium text-slate-700">
+              Judul Tindakan Perbaikan
+            </label>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Contoh: Pasang pelindung kabel dan rambu peringatan"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium text-slate-700">
+                Penanggung Jawab (PIC)
+              </label>
+              <select
+                value={assignedTo}
+                onChange={(e) => setAssignedTo(e.target.value)}
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               >
-                <X size={18} />
-              </button>
+                {users.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name} ({u.department || u.role})
+                  </option>
+                ))}
+              </select>
             </div>
 
-            <form onSubmit={handleSaveStatus} className="p-6 space-y-4">
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium text-slate-700">
+                Tenggat Waktu
+              </label>
+              <input
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-medium text-slate-700">
+              Detail Instruksi Perbaikan
+            </label>
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Langkah perbaikan teknis yang harus dilakukan..."
+              className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => setCreateOpen(false)}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-50"
+            >
+              {submitting ? "Menyimpan..." : "Simpan CAPA"}
+            </button>
+          </div>
+        </form>
+      </SlideOverDrawer>
+
+      {/* Slide-Over Update Progres CAPA */}
+      <SlideOverDrawer
+        open={editingAction !== null}
+        onClose={() => setEditingAction(null)}
+        subtitle={editingAction?.action_code}
+        title={editingAction?.title || ""}
+        badge={
+          editingAction && (
+            <>
+              <ActionPriorityBadge priority={editingAction.priority} />
+              <ActionStatusBadge status={editingAction.status} />
+            </>
+          )
+        }
+      >
+        {editingAction && (
+          <div className="space-y-6">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5 text-xs">
+              <div>
+                <span className="text-slate-500 block">Sumber Temuan</span>
+                <span className="font-medium text-slate-900">
+                  {getSourceLabel(editingAction)}
+                </span>
+                <div className="mt-1">
+                  <Link
+                    href={
+                      editingAction.source_type === "safety_report" &&
+                      editingAction.safety_report_id
+                        ? `/reports?focus=${editingAction.safety_report_id}`
+                        : `/inspections?focus=${editingAction.inspection_id}`
+                    }
+                    className="inline-flex items-center gap-1 font-medium text-emerald-700 hover:underline"
+                  >
+                    <span>Lihat dokumen sumber</span>
+                    <ArrowUpRight size={12} />
+                  </Link>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200/70">
+                <div>
+                  <span className="text-slate-500 block">PIC</span>
+                  <span className="font-medium text-slate-900">
+                    {userMap[editingAction.assigned_to] ||
+                      editingAction.assigned_to}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">Tenggat</span>
+                  <span className="font-mono text-slate-900">
+                    {formatDateID(editingAction.due_date)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {editingAction.description && (
+              <div className="space-y-1">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Instruksi Perbaikan
+                </h3>
+                <p className="text-sm text-slate-700 leading-relaxed">
+                  {editingAction.description}
+                </p>
+              </div>
+            )}
+
+            <form
+              onSubmit={handleSaveStatus}
+              className="space-y-4 pt-4 border-t border-slate-200"
+            >
               <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-medium text-slate-700">
                   Status Terbaru
@@ -610,7 +847,7 @@ export default function ActionsPage() {
                   onChange={(e) =>
                     setNextStatus(e.target.value as ActionStatus)
                   }
-                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                  className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
                 >
                   <option value="open">Open</option>
                   <option value="in_progress">Dikerjakan</option>
@@ -630,7 +867,7 @@ export default function ActionsPage() {
                   value={verificationNotes}
                   onChange={(e) => setVerificationNotes(e.target.value)}
                   placeholder="Tuliskan hasil perbaikan atau catatan verifikasi HSE officer..."
-                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                  className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
                 />
               </div>
 
@@ -638,22 +875,22 @@ export default function ActionsPage() {
                 <button
                   type="button"
                   onClick={() => setEditingAction(null)}
-                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={updatingStatus}
-                  className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-50"
+                  className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-50"
                 >
                   {updatingStatus ? "Menyimpan..." : "Simpan Status"}
                 </button>
               </div>
             </form>
           </div>
-        </div>
-      )}
+        )}
+      </SlideOverDrawer>
     </div>
   );
 }

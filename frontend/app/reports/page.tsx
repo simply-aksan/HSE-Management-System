@@ -2,16 +2,27 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, Warning, Wrench, X } from "@phosphor-icons/react";
 import {
+  ArrowUpRight,
+  DownloadSimple,
+  GitBranch,
+  Plus,
+  Warning,
+  Wrench,
+} from "@phosphor-icons/react";
+import {
+  actionCacheKey,
   createReport,
+  listActions,
   listReports,
   listUsers,
   reportCacheKey,
   updateReportStatus,
 } from "@/lib/api";
 import { getCached } from "@/lib/cache";
+import { downloadCSV } from "@/lib/export";
 import type {
+  CorrectiveAction,
   ReportStatus,
   ReportType,
   SafetyReport,
@@ -19,11 +30,16 @@ import type {
   User,
 } from "@/lib/types";
 import {
+  ActionPriorityBadge,
+  ActionStatusBadge,
   ReportStatusBadge,
   ReportTypeBadge,
   SeverityBadge,
+  formatDateID,
   formatDateTimeID,
 } from "@/components/StatusBadge";
+import { SlideOverDrawer } from "@/components/SlideOverDrawer";
+import { useToast } from "@/components/ToastProvider";
 
 const TYPE_TABS: { value: ReportType | ""; label: string }[] = [
   { value: "", label: "Semua" },
@@ -33,11 +49,15 @@ const TYPE_TABS: { value: ReportType | ""; label: string }[] = [
 ];
 
 export default function ReportsPage() {
+  const { showToast } = useToast();
   const [typeFilter, setTypeFilter] = useState<ReportType | "">("");
   const [statusFilter, setStatusFilter] = useState<ReportStatus | "">("");
 
   const [reports, setReports] = useState<SafetyReport[]>(
     () => getCached<SafetyReport[]>(reportCacheKey()) ?? []
+  );
+  const [actions, setActions] = useState<CorrectiveAction[]>(
+    () => getCached<CorrectiveAction[]>(actionCacheKey()) ?? []
   );
   const [users, setUsers] = useState<User[]>(
     () => getCached<User[]>("users") ?? []
@@ -48,8 +68,13 @@ export default function ReportsPage() {
   const [error, setError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  // Modal State
-  const [modalOpen, setModalOpen] = useState(false);
+  // Detail Traceability Drawer
+  const [selectedReport, setSelectedReport] = useState<SafetyReport | null>(
+    null
+  );
+
+  // Create Drawer State
+  const [createOpen, setCreateOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [formType, setFormType] = useState<ReportType>("hazard");
@@ -59,11 +84,15 @@ export default function ReportsPage() {
   const [formDescription, setFormDescription] = useState("");
   const [formReportedBy, setFormReportedBy] = useState("");
 
+  const [focusId, setFocusId] = useState<string | null>(null);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("new") === "1") {
-      setModalOpen(true);
+      setCreateOpen(true);
     }
+    const f = params.get("focus");
+    if (f) setFocusId(f);
   }, []);
 
   const loadData = useCallback(async () => {
@@ -73,11 +102,13 @@ export default function ReportsPage() {
     }
     setError(null);
     try {
-      const [rpts, usrs] = await Promise.all([
+      const [rpts, acts, usrs] = await Promise.all([
         listReports({ type: typeFilter, status: statusFilter }),
+        listActions(),
         listUsers(),
       ]);
       setReports(rpts);
+      setActions(acts);
       setUsers(usrs);
     } catch (err) {
       setError(
@@ -89,7 +120,7 @@ export default function ReportsPage() {
   }, [typeFilter, statusFilter]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
   useEffect(() => {
@@ -98,21 +129,50 @@ export default function ReportsPage() {
     }
   }, [users, formReportedBy]);
 
+  useEffect(() => {
+    if (focusId && reports.length > 0) {
+      const found = reports.find((r) => r.id === focusId);
+      if (found) {
+        setSelectedReport(found);
+        setFocusId(null);
+      }
+    }
+  }, [focusId, reports]);
+
   const userMap = useMemo(() => {
     const m: Record<string, string> = {};
     for (const u of users) m[u.id] = `${u.name} (${u.department || u.role})`;
     return m;
   }, [users]);
 
+  const actionsByReport = useMemo(() => {
+    const map: Record<string, CorrectiveAction[]> = {};
+    for (const act of actions) {
+      if (act.source_type === "safety_report" && act.safety_report_id) {
+        if (!map[act.safety_report_id]) map[act.safety_report_id] = [];
+        map[act.safety_report_id].push(act);
+      }
+    }
+    return map;
+  }, [actions]);
+
   const handleStatusChange = async (id: string, nextStatus: ReportStatus) => {
     setUpdatingId(id);
     try {
       const updated = await updateReportStatus(id, nextStatus);
       setReports((prev) => prev.map((r) => (r.id === id ? updated : r)));
+      if (selectedReport?.id === id) {
+        setSelectedReport(updated);
+      }
+      showToast("Status laporan diperbarui", {
+        description: `${updated.report_code} kini berstatus ${nextStatus}`,
+      });
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Gagal memperbarui status laporan"
-      );
+      showToast("Gagal memperbarui status", {
+        description:
+          err instanceof Error ? err.message : "Terjadi kesalahan server",
+        variant: "error",
+      });
     } finally {
       setUpdatingId(null);
     }
@@ -133,7 +193,7 @@ export default function ReportsPage() {
 
     setSubmitting(true);
     try {
-      await createReport({
+      const created = await createReport({
         type: formType,
         title: formTitle.trim(),
         description: formDescription.trim(),
@@ -145,8 +205,11 @@ export default function ReportsPage() {
       setFormLocation("");
       setFormDescription("");
       setFormSeverity("medium");
-      setModalOpen(false);
+      setCreateOpen(false);
       await loadData();
+      showToast("Laporan keselamatan disimpan", {
+        description: `Kode dokumen: ${created.report_code}`,
+      });
     } catch (err) {
       setFormError(
         err instanceof Error ? err.message : "Gagal menyimpan laporan"
@@ -154,6 +217,35 @@ export default function ReportsPage() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleExportCSV = () => {
+    downloadCSV(
+      `safetix-reports-${new Date().toISOString().slice(0, 10)}.csv`,
+      [
+        "Kode",
+        "Jenis",
+        "Judul",
+        "Lokasi",
+        "Severity",
+        "Status",
+        "Pelapor",
+        "Waktu Kejadian",
+        "Deskripsi",
+      ],
+      reports.map((r) => [
+        r.report_code,
+        r.type,
+        r.title,
+        r.location,
+        r.severity,
+        r.status,
+        userMap[r.reported_by] || r.reported_by,
+        r.occurred_at,
+        r.description,
+      ])
+    );
+    showToast("CSV laporan diunduh", { variant: "info" });
   };
 
   return (
@@ -168,19 +260,30 @@ export default function ReportsPage() {
             Incident, Near-Miss & Hazard
           </h1>
           <p className="mt-1 text-sm text-slate-600 max-w-[65ch]">
-            Catat insiden kerja, kejadian hampir celaka (near-miss), dan temuan
-            potensi bahaya lapangan untuk ditindaklanjuti.
+            Klik salah satu laporan untuk melihat jejak audit serta daftar
+            Corrective Action (CAPA) yang terhubung dengannya.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setModalOpen(true)}
-          className="inline-flex items-center gap-2 self-start sm:self-auto rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 active:scale-[0.98] transition"
-        >
-          <Plus size={16} weight="bold" />
-          <span>Buat Laporan</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 no-print">
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            disabled={reports.length === 0}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 active:scale-[0.98] disabled:opacity-40 transition"
+          >
+            <DownloadSimple size={16} />
+            <span>Export CSV</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCreateOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 active:scale-[0.98] transition shadow-sm"
+          >
+            <Plus size={16} weight="bold" />
+            <span>Buat Laporan</span>
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -218,7 +321,7 @@ export default function ReportsPage() {
             onChange={(e) =>
               setStatusFilter(e.target.value as ReportStatus | "")
             }
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:outline-none"
+            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:outline-none"
           >
             <option value="">Semua Status</option>
             <option value="open">Open</option>
@@ -257,206 +360,350 @@ export default function ReportsPage() {
         </div>
       ) : (
         <div className="space-y-3">
-          {reports.map((rpt) => (
-            <article
-              key={rpt.id}
-              className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-slate-300"
-            >
-              <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
-                <div className="space-y-2 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-xs font-semibold text-slate-500">
-                      {rpt.report_code}
-                    </span>
-                    <ReportTypeBadge type={rpt.type} />
-                    <SeverityBadge severity={rpt.severity} />
-                    <ReportStatusBadge status={rpt.status} />
+          {reports.map((rpt) => {
+            const linkedCapas = actionsByReport[rpt.id] ?? [];
+            return (
+              <article
+                key={rpt.id}
+                onClick={() => setSelectedReport(rpt)}
+                className="cursor-pointer rounded-2xl border border-slate-200/90 bg-white p-5 transition hover:border-emerald-600/40 hover:shadow-sm"
+              >
+                <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+                  <div className="space-y-2 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs font-semibold text-slate-500">
+                        {rpt.report_code}
+                      </span>
+                      <ReportTypeBadge type={rpt.type} />
+                      <SeverityBadge severity={rpt.severity} />
+                      <ReportStatusBadge status={rpt.status} />
+                      {linkedCapas.length > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
+                          <GitBranch size={12} />
+                          <span>{linkedCapas.length} CAPA</span>
+                        </span>
+                      )}
+                    </div>
+
+                    <h2 className="text-base font-semibold text-slate-900">
+                      {rpt.title}
+                    </h2>
+                    <p className="text-sm text-slate-600 leading-relaxed max-w-[75ch] line-clamp-2">
+                      {rpt.description}
+                    </p>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 pt-1">
+                      <span>Lokasi: {rpt.location}</span>
+                      <span>
+                        Pelapor: {userMap[rpt.reported_by] || rpt.reported_by}
+                      </span>
+                      <span>Kejadian: {formatDateTimeID(rpt.occurred_at)}</span>
+                    </div>
                   </div>
 
-                  <h2 className="text-base font-semibold text-slate-900">
-                    {rpt.title}
-                  </h2>
-                  <p className="text-sm text-slate-600 leading-relaxed max-w-[75ch]">
-                    {rpt.description}
-                  </p>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 pt-1">
-                    <span>Lokasi: {rpt.location}</span>
-                    <span>
-                      Pelapor: {userMap[rpt.reported_by] || rpt.reported_by}
-                    </span>
-                    <span>Kejadian: {formatDateTimeID(rpt.occurred_at)}</span>
+                  <div
+                    className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0 pt-2 lg:pt-0"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <select
+                      aria-label={`Ubah status ${rpt.report_code}`}
+                      value={rpt.status}
+                      disabled={updatingId === rpt.id}
+                      onChange={(e) =>
+                        void handleStatusChange(
+                          rpt.id,
+                          e.target.value as ReportStatus
+                        )
+                      }
+                      className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:outline-none disabled:opacity-50"
+                    >
+                      <option value="open">Status: Open</option>
+                      <option value="investigating">Status: Investigasi</option>
+                      <option value="action_required">
+                        Status: Perlu Tindakan
+                      </option>
+                      <option value="closed">Status: Selesai</option>
+                    </select>
+
+                    <Link
+                      href={`/actions?new=1&source_type=safety_report&source_id=${rpt.id}`}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 active:scale-[0.98]"
+                    >
+                      <Wrench size={14} />
+                      <span>Buat CAPA</span>
+                    </Link>
                   </div>
                 </div>
-
-                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0 pt-2 lg:pt-0">
-                  <select
-                    aria-label={`Ubah status ${rpt.report_code}`}
-                    value={rpt.status}
-                    disabled={updatingId === rpt.id}
-                    onChange={(e) =>
-                      handleStatusChange(rpt.id, e.target.value as ReportStatus)
-                    }
-                    className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:outline-none disabled:opacity-50"
-                  >
-                    <option value="open">Status: Open</option>
-                    <option value="investigating">Status: Investigasi</option>
-                    <option value="action_required">
-                      Status: Perlu Tindakan
-                    </option>
-                    <option value="closed">Status: Selesai</option>
-                  </select>
-
-                  <Link
-                    href={`/actions?new=1&source_type=safety_report&source_id=${rpt.id}`}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 active:scale-[0.98]"
-                  >
-                    <Wrench size={14} />
-                    <span>Buat CAPA</span>
-                  </Link>
-                </div>
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
 
-      {/* Modal Buat Laporan */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-              <h2 className="text-base font-semibold text-slate-900">
-                Laporkan Temuan Keselamatan
-              </h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
-              >
-                <X size={18} />
-              </button>
+      {/* Traceability Detail Drawer */}
+      <SlideOverDrawer
+        open={selectedReport !== null}
+        onClose={() => setSelectedReport(null)}
+        subtitle={selectedReport?.report_code}
+        title={selectedReport?.title || ""}
+        badge={
+          selectedReport && (
+            <>
+              <ReportTypeBadge type={selectedReport.type} />
+              <SeverityBadge severity={selectedReport.severity} />
+              <ReportStatusBadge status={selectedReport.status} />
+            </>
+          )
+        }
+      >
+        {selectedReport && (
+          <div className="space-y-6">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <span className="text-slate-500 block">Lokasi</span>
+                  <span className="font-medium text-slate-900">
+                    {selectedReport.location}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">Waktu Kejadian</span>
+                  <span className="font-mono text-slate-900">
+                    {formatDateTimeID(selectedReport.occurred_at)}
+                  </span>
+                </div>
+                <div className="col-span-2">
+                  <span className="text-slate-500 block">Dilaporkan Oleh</span>
+                  <span className="font-medium text-slate-900">
+                    {userMap[selectedReport.reported_by] ||
+                      selectedReport.reported_by}
+                  </span>
+                </div>
+              </div>
             </div>
 
-            <form onSubmit={handleCreate} className="p-6 space-y-4">
-              {formError && (
-                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
-                  {formError}
+            <div className="space-y-1.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Kronologi & Deskripsi
+              </h3>
+              <p className="text-sm text-slate-700 leading-relaxed">
+                {selectedReport.description}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <label
+                htmlFor="drawer-report-status"
+                className="text-xs font-semibold uppercase tracking-wide text-slate-500 block"
+              >
+                Perbarui Status Penanganan
+              </label>
+              <select
+                id="drawer-report-status"
+                value={selectedReport.status}
+                disabled={updatingId === selectedReport.id}
+                onChange={(e) =>
+                  void handleStatusChange(
+                    selectedReport.id,
+                    e.target.value as ReportStatus
+                  )
+                }
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-800 focus:border-emerald-600 focus:outline-none"
+              >
+                <option value="open">Open</option>
+                <option value="investigating">Investigasi</option>
+                <option value="action_required">Perlu Tindakan</option>
+                <option value="closed">Selesai (Closed)</option>
+              </select>
+            </div>
+
+            {/* Traceability Audit Thread */}
+            <div className="pt-4 border-t border-slate-200 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <GitBranch size={16} className="text-emerald-700" />
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Jejak Tindak Lanjut (CAPA)
+                  </h3>
+                </div>
+                <Link
+                  href={`/actions?new=1&source_type=safety_report&source_id=${selectedReport.id}`}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:text-emerald-800"
+                >
+                  <Plus size={14} weight="bold" />
+                  <span>Tambah CAPA</span>
+                </Link>
+              </div>
+
+              {(actionsByReport[selectedReport.id] ?? []).length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-5 text-center text-xs text-slate-500">
+                  Belum ada Corrective Action yang ditugaskan untuk laporan ini.
+                </div>
+              ) : (
+                <div className="relative pl-4 border-l-2 border-emerald-200 space-y-3">
+                  {(actionsByReport[selectedReport.id] ?? []).map((act) => (
+                    <div
+                      key={act.id}
+                      className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-semibold text-slate-500">
+                          {act.action_code}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <ActionPriorityBadge priority={act.priority} />
+                          <ActionStatusBadge status={act.status} />
+                        </div>
+                      </div>
+                      <p className="text-sm font-medium text-slate-900">
+                        {act.title}
+                      </p>
+                      <div className="flex items-center justify-between text-xs text-slate-500">
+                        <span>
+                          PIC: {userMap[act.assigned_to] || act.assigned_to}
+                        </span>
+                        <span className="font-mono">
+                          Due: {formatDateID(act.due_date)}
+                        </span>
+                      </div>
+                      <Link
+                        href={`/actions?focus=${act.id}`}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 hover:underline pt-1"
+                      >
+                        <span>Kelola CAPA ini</span>
+                        <ArrowUpRight size={12} />
+                      </Link>
+                    </div>
+                  ))}
                 </div>
               )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-slate-700">
-                    Jenis Laporan
-                  </label>
-                  <select
-                    value={formType}
-                    onChange={(e) => setFormType(e.target.value as ReportType)}
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
-                  >
-                    <option value="hazard">Hazard (Potensi Bahaya)</option>
-                    <option value="near_miss">Near-Miss (Hampir Celaka)</option>
-                    <option value="incident">Incident (Kecelakaan)</option>
-                  </select>
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-slate-700">
-                    Tingkat Keparahan
-                  </label>
-                  <select
-                    value={formSeverity}
-                    onChange={(e) =>
-                      setFormSeverity(e.target.value as Severity)
-                    }
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
-                  >
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
-                    <option value="critical">Critical</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-slate-700">
-                  Judul Singkat Temuan
-                </label>
-                <input
-                  type="text"
-                  value={formTitle}
-                  onChange={(e) => setFormTitle(e.target.value)}
-                  placeholder="Contoh: Genangan oli di jalur forklift lorong 2"
-                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-slate-700">
-                    Lokasi Kejadian
-                  </label>
-                  <input
-                    type="text"
-                    value={formLocation}
-                    onChange={(e) => setFormLocation(e.target.value)}
-                    placeholder="Contoh: Gudang B - Lorong 2"
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-slate-700">
-                    Dilaporkan Oleh
-                  </label>
-                  <select
-                    value={formReportedBy}
-                    onChange={(e) => setFormReportedBy(e.target.value)}
-                    className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
-                  >
-                    {users.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name} ({u.department || u.role})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-slate-700">
-                  Deskripsi & Kronologi
-                </label>
-                <textarea
-                  rows={3}
-                  value={formDescription}
-                  onChange={(e) => setFormDescription(e.target.value)}
-                  placeholder="Jelaskan kondisi di lapangan, potensi dampak, dan tindakan pengamanan awal bila ada."
-                  className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-50"
-                >
-                  {submitting ? "Menyimpan..." : "Simpan Laporan"}
-                </button>
-              </div>
-            </form>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </SlideOverDrawer>
+
+      {/* Slide-Over Create Report */}
+      <SlideOverDrawer
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        subtitle="FORM PELAPORAN"
+        title="Laporkan Temuan Keselamatan Baru"
+      >
+        <form onSubmit={handleCreate} className="space-y-4">
+          {formError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+              {formError}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium text-slate-700">
+                Jenis Laporan
+              </label>
+              <select
+                value={formType}
+                onChange={(e) => setFormType(e.target.value as ReportType)}
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
+              >
+                <option value="hazard">Hazard (Potensi Bahaya)</option>
+                <option value="near_miss">Near-Miss (Hampir Celaka)</option>
+                <option value="incident">Incident (Kecelakaan)</option>
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium text-slate-700">
+                Tingkat Keparahan
+              </label>
+              <select
+                value={formSeverity}
+                onChange={(e) => setFormSeverity(e.target.value as Severity)}
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
+              >
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+                <option value="critical">Critical</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-medium text-slate-700">
+              Judul Singkat Temuan
+            </label>
+            <input
+              type="text"
+              value={formTitle}
+              onChange={(e) => setFormTitle(e.target.value)}
+              placeholder="Contoh: Genangan oli di jalur forklift lorong 2"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium text-slate-700">
+                Lokasi Kejadian
+              </label>
+              <input
+                type="text"
+                value={formLocation}
+                onChange={(e) => setFormLocation(e.target.value)}
+                placeholder="Contoh: Gudang B - Lorong 2"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium text-slate-700">
+                Dilaporkan Oleh
+              </label>
+              <select
+                value={formReportedBy}
+                onChange={(e) => setFormReportedBy(e.target.value)}
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
+              >
+                {users.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name} ({u.department || u.role})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-medium text-slate-700">
+              Deskripsi & Kronologi
+            </label>
+            <textarea
+              rows={4}
+              value={formDescription}
+              onChange={(e) => setFormDescription(e.target.value)}
+              placeholder="Jelaskan kondisi di lapangan, potensi dampak, dan tindakan pengamanan awal bila ada."
+              className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={() => setCreateOpen(false)}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-50"
+            >
+              {submitting ? "Menyimpan..." : "Simpan Laporan"}
+            </button>
+          </div>
+        </form>
+      </SlideOverDrawer>
     </div>
   );
 }

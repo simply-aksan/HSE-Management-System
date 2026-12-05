@@ -7,6 +7,7 @@ import {
   ChartBar,
   ClipboardText,
   List,
+  MagnifyingGlass,
   ShieldCheck,
   Warning,
   Wrench,
@@ -14,6 +15,7 @@ import {
 } from "@phosphor-icons/react";
 import { getHealth, prefetchCoreHSEData } from "@/lib/api";
 import type { HealthStatus } from "@/lib/types";
+import { CommandPalette } from "./CommandPalette";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard K3", icon: ChartBar },
@@ -26,11 +28,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [healthError, setHealthError] = useState(false);
 
   useEffect(() => {
-    // Pre-warm seluruh route & data inti agar perpindahan halaman instan
     for (const item of NAV_ITEMS) {
       router.prefetch(item.href);
     }
@@ -56,6 +58,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [router]);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const navLinks = (onNavigate?: () => void) => (
     <nav className="flex flex-col gap-1">
       {NAV_ITEMS.map((item) => {
@@ -68,10 +81,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             href={item.href}
             prefetch={true}
             onClick={onNavigate}
-            className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
               active
                 ? "bg-emerald-50 text-emerald-800 ring-1 ring-emerald-600/15"
-                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900"
             }`}
           >
             <Icon
@@ -87,7 +100,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   const statusPill = (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs">
+    <div className="rounded-xl border border-slate-200 bg-slate-50/90 px-3 py-2.5 text-xs">
       <div className="flex items-center justify-between gap-2">
         <span className="font-medium text-slate-700">API Backend</span>
         <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
@@ -119,11 +132,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="min-h-[100dvh] flex flex-col lg:flex-row bg-slate-50">
+    <div className="min-h-[100dvh] flex flex-col lg:flex-row bg-[#f6f7f9]">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200 bg-white">
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200/90 bg-white no-print">
         <div className="flex items-center gap-2.5 px-5 py-5 border-b border-slate-100">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-700 text-white">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-700 text-white shadow-sm">
             <ShieldCheck size={20} weight="bold" />
           </div>
           <div>
@@ -136,13 +149,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-3 py-4">{navLinks()}</div>
+        <div className="px-3 pt-4 pb-2">
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="w-full flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
+          >
+            <span className="inline-flex items-center gap-2">
+              <MagnifyingGlass size={14} />
+              <span>Cari cepat...</span>
+            </span>
+            <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
+              Ctrl K
+            </kbd>
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-3 py-2">{navLinks()}</div>
 
         <div className="p-3 border-t border-slate-100">{statusPill}</div>
       </aside>
 
       {/* Mobile Topbar */}
-      <header className="lg:hidden sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <header className="lg:hidden sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur no-print">
         <div className="flex items-center justify-between px-4 py-3">
           <Link href="/" className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-700 text-white">
@@ -152,14 +181,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               Safetix HSE
             </span>
           </Link>
-          <button
-            type="button"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            className="rounded-lg border border-slate-200 p-2 text-slate-700 hover:bg-slate-50 active:scale-[0.98]"
-            aria-label="Toggle navigation"
-          >
-            {mobileOpen ? <X size={18} /> : <List size={18} />}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              className="rounded-lg border border-slate-200 p-2 text-slate-700 hover:bg-slate-50"
+              aria-label="Pencarian cepat"
+            >
+              <MagnifyingGlass size={18} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileOpen((prev) => !prev)}
+              className="rounded-lg border border-slate-200 p-2 text-slate-700 hover:bg-slate-50 active:scale-[0.98]"
+              aria-label="Toggle navigation"
+            >
+              {mobileOpen ? <X size={18} /> : <List size={18} />}
+            </button>
+          </div>
         </div>
 
         {mobileOpen && (
@@ -176,6 +215,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </div>
       </main>
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+      />
     </div>
   );
 }
