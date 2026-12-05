@@ -39,7 +39,7 @@ export default function ForgotPasswordPage() {
   return (
     <AuthFrame
       title="Lupa Password"
-      subtitle="Masukkan email terdaftar Anda. Kami akan mengirimkan tautan reset password yang berlaku selama 15 menit."
+      subtitle="Tautan reset password berlaku selama 15 menit."
     >
       {sent ? (
         <div className="space-y-4">

@@ -47,8 +47,8 @@ export default function RegisterPage() {
 
   return (
     <AuthFrame
-      title="Daftar Akun Personel"
-      subtitle="Gunakan alamat email asli Anda. Tautan verifikasi akan dikirim untuk mengaktifkan akun."
+      title="Daftar Akun Baru"
+      subtitle="Tautan verifikasi akan dikirim ke email Anda."
     >
       {result ? (
         <div className="space-y-4">
@@ -99,9 +99,7 @@ export default function RegisterPage() {
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-medium text-slate-700">
-              Email Asli (Tervalidasi DNS MX)
-            </label>
+            <label className="text-xs font-medium text-slate-700">Email</label>
             <input
               type="email"
               value={email}

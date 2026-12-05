@@ -17,7 +17,9 @@ export default function ResetPasswordPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const t = params.get("token");
-    if (t) setToken(t);
+    if (t) {
+      queueMicrotask(() => setToken(t));
+    }
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {

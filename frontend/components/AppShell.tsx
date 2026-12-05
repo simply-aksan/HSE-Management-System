@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  CaretDown,
   ChartBar,
   ClipboardText,
   FileLock,
@@ -20,7 +19,7 @@ import {
 } from "@phosphor-icons/react";
 import { getDashboardSummary, getHealth, prefetchCoreHSEData } from "@/lib/api";
 import { getCached } from "@/lib/cache";
-import type { DashboardSummary, HealthStatus } from "@/lib/types";
+import type { DashboardSummary } from "@/lib/types";
 import { isAuthRoute, useAuth } from "./AuthProvider";
 import { CommandPalette } from "./CommandPalette";
 import { ROLE_LABELS } from "./StatusBadge";
@@ -41,7 +40,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [health, setHealth] = useState<HealthStatus | null>(null);
   const [healthError, setHealthError] = useState(false);
   const [summary, setSummary] = useState<DashboardSummary | null>(
     () => getCached<DashboardSummary>("dashboard") ?? null
@@ -60,12 +58,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     let active = true;
     const check = async () => {
       try {
-        const [h, sum] = await Promise.all([
+        const [, sum] = await Promise.all([
           getHealth(),
           getDashboardSummary().catch(() => null),
         ]);
         if (active) {
-          setHealth(h);
           setHealthError(false);
           if (sum) setSummary(sum);
         }
@@ -179,21 +176,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </span>
         </Link>
 
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400 to-emerald-700 text-[#07120A]">
-              <Sparkle size={14} weight="fill" />
+        <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2.5">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-emerald-400 to-emerald-700 text-[#07120A]">
+            <Sparkle size={14} weight="fill" />
+          </div>
+          <div className="min-w-0">
+            <div className="text-[10px] text-emerald-100/50 leading-none">
+              Workspace
             </div>
-            <div className="min-w-0">
-              <div className="text-[10px] text-emerald-100/50 leading-none">
-                Site Workspace
-              </div>
-              <div className="text-xs font-medium text-white truncate mt-1">
-                Plant Operations
-              </div>
+            <div className="text-xs font-medium text-white truncate mt-1">
+              Plant Operations
             </div>
           </div>
-          <CaretDown size={13} className="text-emerald-100/45 shrink-0" />
         </div>
 
         <button
@@ -206,7 +200,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <span className="inline-flex items-center gap-2">
             <MagnifyingGlass size={14} />
-            <span>Search for...</span>
+            <span>Cari...</span>
           </span>
           <kbd className="rounded-md border border-white/15 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-emerald-100/70">
             Ctrl K
@@ -242,30 +236,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 : "text-emerald-100/50"
             }
           />
-          <span>Pengaturan & Audit</span>
+          <span>Pengaturan</span>
         </Link>
 
-        <div className="flex items-center justify-between rounded-xl bg-white/[0.04] px-3 py-2 text-[11px]">
-          <span className="text-emerald-100/60">API Backend</span>
-          <span className="inline-flex items-center gap-1.5 font-mono text-emerald-100/90">
-            <span
-              className={`h-2 w-2 rounded-full ${
-                healthError
-                  ? "bg-rose-400"
-                  : health
-                  ? "bg-emerald-400"
-                  : "bg-slate-400"
-              }`}
-            />
-            {healthError
-              ? "Offline"
-              : health
-              ? health.storage === "postgres"
-                ? "Postgres"
-                : "Memory"
-              : "..."}
-          </span>
-        </div>
+        {healthError && (
+          <div className="flex items-center justify-between rounded-xl bg-rose-500/15 px-3 py-2 text-[11px] text-rose-200 ring-1 ring-rose-400/25">
+            <span>Server Offline</span>
+            <span className="h-2 w-2 rounded-full bg-rose-400" />
+          </div>
+        )}
 
         <div className="pt-1">
           <div className="flex items-center justify-between gap-2 px-1">

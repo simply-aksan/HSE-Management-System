@@ -65,8 +65,8 @@ export default function LoginPage() {
 
   return (
     <AuthFrame
-      title="Masuk ke Konsol K3"
-      subtitle="Gunakan email terdaftar dan password Anda untuk mengakses operasional SafetixHSE."
+      title="Masuk ke SafetixHSE"
+      subtitle="Masukkan email dan password akun Anda."
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
@@ -129,12 +129,11 @@ export default function LoginPage() {
         </button>
       </form>
 
-      {/* Quick Role Switcher for local RBAC testing */}
-      <div className="pt-4 border-t border-slate-100 space-y-2.5">
-        <p className="text-[11px] font-medium text-slate-500">
-          Isi cepat akun uji coba (untuk tes hak akses peran):
-        </p>
-        <div className="grid grid-cols-2 gap-2">
+      <details className="pt-3 border-t border-slate-100 group">
+        <summary className="cursor-pointer list-none text-center text-[11px] font-medium text-slate-400 hover:text-slate-600">
+          Akun uji coba peran
+        </summary>
+        <div className="grid grid-cols-2 gap-2 mt-2.5">
           {QUICK_ACCOUNTS.map((acc) => (
             <button
               key={acc.email}
@@ -154,7 +153,7 @@ export default function LoginPage() {
             </button>
           ))}
         </div>
-      </div>
+      </details>
 
       <p className="text-center text-xs text-slate-500">
         Belum punya akun?{" "}

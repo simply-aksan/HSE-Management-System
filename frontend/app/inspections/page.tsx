@@ -93,26 +93,27 @@ export default function InspectionsPage() {
   const [items, setItems] = useState<DraftItem[]>(DEFAULT_ITEMS);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("new") === "1") {
-      setCreateOpen(true);
-    }
-    const f = params.get("focus");
-    if (f) setFocusId(f);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("new") === "1") setCreateOpen(true);
+      const f = params.get("focus");
+      if (f) setFocusId(f);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const loadData = useCallback(async () => {
-    const key = inspectionCacheKey({ category: categoryFilter });
-    if (getCached<Inspection[]>(key) === undefined) {
-      setLoading(true);
-    }
-    setError(null);
     try {
       const [insList, actList, usrList] = await Promise.all([
         listInspections({ category: categoryFilter }),
         listActions(),
         listUsers(),
       ]);
+      setError(null);
       setInspections(insList);
       setActions(actList);
       setUsers(usrList);
@@ -126,26 +127,45 @@ export default function InspectionsPage() {
   }, [categoryFilter]);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    let active = true;
+    void Promise.all([
+      listInspections({ category: categoryFilter }),
+      listActions(),
+      listUsers(),
+    ])
+      .then(([insList, actList, usrList]) => {
+        if (!active) return;
+        setError(null);
+        setInspections(insList);
+        setActions(actList);
+        setUsers(usrList);
+        if (focusId) {
+          const found = insList.find((i) => i.id === focusId);
+          if (found) {
+            setSelectedInspection(found);
+            setFocusId(null);
+          }
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err instanceof Error ? err.message : "Gagal memuat daftar inspeksi"
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [categoryFilter, focusId]);
 
-  useEffect(() => {
-    if (users.length > 0 && !inspectorId) {
-      const officer =
-        users.find((u) => u.role === "hse_officer") || users[0];
-      setInspectorId(officer.id);
-    }
-  }, [users, inspectorId]);
-
-  useEffect(() => {
-    if (focusId && inspections.length > 0) {
-      const found = inspections.find((i) => i.id === focusId);
-      if (found) {
-        setSelectedInspection(found);
-        setFocusId(null);
-      }
-    }
-  }, [focusId, inspections]);
+  const effectiveInspectorId =
+    inspectorId ||
+    users.find((u) => u.role === "hse_officer")?.id ||
+    users[0]?.id ||
+    "";
 
   const userMap = useMemo(() => {
     const m: Record<string, string> = {};
@@ -185,7 +205,7 @@ export default function InspectionsPage() {
     e.preventDefault();
     setFormError(null);
 
-    if (!title.trim() || !location.trim() || !inspectorId) {
+    if (!title.trim() || !location.trim() || !effectiveInspectorId) {
       setFormError("Judul inspeksi, lokasi, dan inspektur wajib diisi.");
       return;
     }
@@ -201,7 +221,7 @@ export default function InspectionsPage() {
         title: title.trim(),
         location: location.trim(),
         category,
-        inspector_id: inspectorId,
+        inspector_id: effectiveInspectorId,
         items: cleanItems.map((it) => ({
           item_name: it.item_name.trim(),
           is_compliant: it.is_compliant,
@@ -268,8 +288,7 @@ export default function InspectionsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Safety Inspection Checklist"
-        subtitle="Klik salah satu kartu inspeksi untuk melihat detail checklist dan tindak lanjut CAPA yang terhubung."
+        title="Safety Inspection"
         actions={
           <>
             <button
@@ -337,30 +356,22 @@ export default function InspectionsPage() {
       />
 
       {/* Filter */}
-      <div className="flex items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2.5">
-          <label
-            htmlFor="cat-filter"
-            className="text-xs font-medium text-slate-600"
-          >
-            Kategori:
-          </label>
-          <select
-            id="cat-filter"
-            value={categoryFilter}
-            onChange={(e) =>
-              setCategoryFilter(e.target.value as InspectionCategory | "")
-            }
-            className="rounded-full bg-[#0D1A12] px-3.5 py-1.5 text-xs font-medium text-white focus:outline-none cursor-pointer"
-          >
-            <option value="">Semua Kategori</option>
-            {Object.entries(CATEGORY_LABELS).map(([val, label]) => (
-              <option key={val} value={val}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className="flex items-center justify-end">
+        <select
+          aria-label="Filter kategori inspeksi"
+          value={categoryFilter}
+          onChange={(e) =>
+            setCategoryFilter(e.target.value as InspectionCategory | "")
+          }
+          className="rounded-full bg-[#0D1A12] px-3.5 py-1.5 text-xs font-medium text-white focus:outline-none cursor-pointer"
+        >
+          <option value="">Semua Kategori</option>
+          {Object.entries(CATEGORY_LABELS).map(([val, label]) => (
+            <option key={val} value={val}>
+              {label}
+            </option>
+          ))}
+        </select>
       </div>
 
       {error && (
@@ -397,14 +408,15 @@ export default function InspectionsPage() {
             const pct = total > 0 ? Math.round((compliant / total) * 100) : 0;
             const linkedCapas = actionsByInspection[ins.id] ?? [];
 
+            const nonCompliant = total - compliant;
             return (
               <section
                 key={ins.id}
                 onClick={() => setSelectedInspection(ins)}
-                className="cursor-pointer rounded-2xl border border-slate-200/90 bg-white overflow-hidden transition hover:border-emerald-600/40 hover:shadow-sm"
+                className="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 transition hover:border-emerald-600/40 hover:shadow-sm"
               >
-                <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-100">
-                  <div className="space-y-1.5">
+                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                  <div className="space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs font-semibold text-slate-500">
                         {ins.inspection_code}
@@ -413,6 +425,11 @@ export default function InspectionsPage() {
                         {CATEGORY_LABELS[ins.category]}
                       </span>
                       <InspectionResultBadge result={ins.overall_result} />
+                      {nonCompliant > 0 && (
+                        <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-medium text-rose-700">
+                          {nonCompliant} temuan
+                        </span>
+                      )}
                       {linkedCapas.length > 0 && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-700">
                           <GitBranch size={12} />
@@ -424,14 +441,14 @@ export default function InspectionsPage() {
                       {ins.title}
                     </h2>
                     <p className="text-xs text-slate-500">
-                      Lokasi: {ins.location} · Inspektur:{" "}
+                      {ins.location} ·{" "}
                       {userMap[ins.inspector_id] || ins.inspector_id} ·{" "}
                       {formatDateTimeID(ins.inspected_at || ins.created_at)}
                     </p>
                   </div>
 
                   <div
-                    className="flex flex-wrap items-center gap-4"
+                    className="flex flex-wrap items-center gap-4 shrink-0"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <div className="text-right">
@@ -446,62 +463,17 @@ export default function InspectionsPage() {
                       </div>
                     </div>
 
-                    {ins.overall_result !== "pass" && (
+                    {ins.overall_result !== "pass" && canCreateInspection && (
                       <Link
                         href={`/actions?new=1&source_type=inspection&source_id=${ins.id}`}
                         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 active:scale-[0.98]"
                       >
                         <Wrench size={14} />
-                        <span>Tindak Lanjut CAPA</span>
+                        <span>Buat CAPA</span>
                       </Link>
                     )}
                   </div>
                 </div>
-
-                {/* Checklist Items */}
-                <ul className="divide-y divide-slate-100 bg-slate-50/40">
-                  {ins.items.map((item) => (
-                    <li
-                      key={item.id}
-                      className="px-5 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-sm"
-                    >
-                      <div className="flex items-start gap-2.5">
-                        {item.is_compliant ? (
-                          <CheckCircle
-                            size={18}
-                            weight="fill"
-                            className="text-emerald-600 shrink-0 mt-0.5"
-                          />
-                        ) : (
-                          <XCircle
-                            size={18}
-                            weight="fill"
-                            className="text-rose-600 shrink-0 mt-0.5"
-                          />
-                        )}
-                        <div>
-                          <p className="font-medium text-slate-800">
-                            {item.item_name}
-                          </p>
-                          {item.notes && (
-                            <p className="text-xs text-slate-500 mt-0.5">
-                              Catatan: {item.notes}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      <span
-                        className={`text-xs font-medium shrink-0 ${
-                          item.is_compliant
-                            ? "text-emerald-700"
-                            : "text-rose-700"
-                        }`}
-                      >
-                        {item.is_compliant ? "Patuh" : "Ada Temuan"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
               </section>
             );
           })}
@@ -725,7 +697,7 @@ export default function InspectionsPage() {
                 Inspektur Bertugas
               </label>
               <select
-                value={inspectorId}
+                value={effectiveInspectorId}
                 onChange={(e) => setInspectorId(e.target.value)}
                 className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               >

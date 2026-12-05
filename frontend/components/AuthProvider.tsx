@@ -49,29 +49,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [smtpConfigured, setSmtpConfigured] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const hydrate = useCallback(async () => {
+  useEffect(() => {
+    let active = true;
     const token = getAuthToken();
     if (!token) {
-      setUser(null);
-      setLoading(false);
-      return;
+      queueMicrotask(() => {
+        if (active) {
+          setUser(null);
+          setLoading(false);
+        }
+      });
+      return () => {
+        active = false;
+      };
     }
-    try {
-      const res = await getMeApi();
-      setUser(res.user);
-      setSmtpConfigured(res.smtp_configured);
-      prefetchCoreHSEData();
-    } catch {
-      clearAuthToken();
-      setUser(null);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
 
-  useEffect(() => {
-    void hydrate();
-  }, [hydrate]);
+    void getMeApi()
+      .then((res) => {
+        if (!active) return;
+        setUser(res.user);
+        setSmtpConfigured(res.smtp_configured);
+        prefetchCoreHSEData();
+      })
+      .catch(() => {
+        if (!active) return;
+        clearAuthToken();
+        setUser(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (loading) return;

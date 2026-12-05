@@ -13,20 +13,28 @@ export default function VerifyEmailPage() {
   const [message, setMessage] = useState("Memverifikasi tautan email Anda...");
 
   useEffect(() => {
+    let active = true;
     const params = new URLSearchParams(window.location.search);
     const token = params.get("token");
     if (!token) {
-      setStatus("error");
-      setMessage("Token verifikasi tidak ditemukan pada tautan.");
-      return;
+      queueMicrotask(() => {
+        if (!active) return;
+        setStatus("error");
+        setMessage("Token verifikasi tidak ditemukan pada tautan.");
+      });
+      return () => {
+        active = false;
+      };
     }
 
     void verifyEmailApi(token)
       .then((res) => {
+        if (!active) return;
         setStatus("success");
         setMessage(res.message);
       })
       .catch((err) => {
+        if (!active) return;
         setStatus("error");
         setMessage(
           err instanceof Error
@@ -34,6 +42,9 @@ export default function VerifyEmailPage() {
             : "Tautan verifikasi tidak valid atau kedaluwarsa."
         );
       });
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (

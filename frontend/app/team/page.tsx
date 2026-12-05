@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
   Plus,
@@ -73,32 +73,29 @@ export default function TeamPage() {
   const [editDept, setEditDept] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
 
-  const loadData = useCallback(async () => {
-    if (getCached<User[]>("users") === undefined) {
-      setLoading(true);
-    }
-    setError(null);
-    try {
-      const [usrList, rptList, actList] = await Promise.all([
-        listUsers(),
-        listReports(),
-        listActions(),
-      ]);
-      setUsers(usrList);
-      setReports(rptList);
-      setActions(actList);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Gagal memuat data tim K3"
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    let active = true;
+    void Promise.all([listUsers(), listReports(), listActions()])
+      .then(([usrList, rptList, actList]) => {
+        if (!active) return;
+        setError(null);
+        setUsers(usrList);
+        setReports(rptList);
+        setActions(actList);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err instanceof Error ? err.message : "Gagal memuat data tim K3"
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filteredUsers = useMemo(() => {
     if (!roleFilter) return users;
@@ -193,8 +190,7 @@ export default function TeamPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Tim & Peran Keselamatan (K3)"
-        subtitle="Kelola struktur personel, departemen, hak persetujuan izin kerja, dan distribusi beban CAPA."
+        title="Tim & Peran K3"
         actions={
           isAdmin ? (
             <button
@@ -205,11 +201,7 @@ export default function TeamPage() {
               <Plus size={14} weight="bold" />
               <span>Tambah Anggota</span>
             </button>
-          ) : (
-            <span className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-500">
-              Kelola peran khusus Admin
-            </span>
-          )
+          ) : undefined
         }
       />
 

@@ -58,7 +58,19 @@ export function WeeklySafetyIndexChart({
   weeksCount: 4 | 8;
 }) {
   const buckets = useMemo<WeekBucket[]>(() => {
-    const now = Date.now();
+    const timestamps: number[] = [];
+    for (const ins of inspections) {
+      const t = new Date(ins.inspected_at || ins.created_at).getTime();
+      if (!Number.isNaN(t)) timestamps.push(t);
+    }
+    for (const r of reports) {
+      const t = new Date(r.occurred_at).getTime();
+      if (!Number.isNaN(t)) timestamps.push(t);
+    }
+    const now =
+      timestamps.length > 0
+        ? Math.max(...timestamps) + 60 * 60 * 1000
+        : Date.UTC(2026, 11, 5);
     const weekMs = 7 * 24 * 60 * 60 * 1000;
     const totalWeeks = 8;
 
@@ -396,12 +408,7 @@ export function SiteRiskRadarCard({
       }}
     >
       <div className="flex items-center justify-between gap-2 z-10">
-        <div>
-          <h2 className="text-base font-semibold text-white">Site Risk Radar</h2>
-          <p className="text-[11px] text-emerald-100/55">
-            Klik zona untuk meninjau skor kepatuhan
-          </p>
-        </div>
+        <h2 className="text-base font-semibold text-white">Site Risk Radar</h2>
 
         <select
           aria-label="Pilih zona pabrik"
@@ -490,11 +497,6 @@ export function SiteRiskRadarCard({
             </div>
           </Link>
         )}
-      </div>
-
-      <div className="flex items-center justify-between text-[11px] text-emerald-100/50">
-        <span>4 Zona Aktif Dipantau</span>
-        <span className="font-mono">Live PostgreSQL</span>
       </div>
     </div>
   );

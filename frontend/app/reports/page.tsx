@@ -97,26 +97,27 @@ export default function ReportsPage() {
   const [focusId, setFocusId] = useState<string | null>(null);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("new") === "1") {
-      setCreateOpen(true);
-    }
-    const f = params.get("focus");
-    if (f) setFocusId(f);
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("new") === "1") setCreateOpen(true);
+      const f = params.get("focus");
+      if (f) setFocusId(f);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const loadData = useCallback(async () => {
-    const key = reportCacheKey({ type: typeFilter, status: statusFilter });
-    if (getCached<SafetyReport[]>(key) === undefined) {
-      setLoading(true);
-    }
-    setError(null);
     try {
       const [rpts, acts, usrs] = await Promise.all([
         listReports({ type: typeFilter, status: statusFilter }),
         listActions(),
         listUsers(),
       ]);
+      setError(null);
       setReports(rpts);
       setActions(acts);
       setUsers(usrs);
@@ -130,26 +131,41 @@ export default function ReportsPage() {
   }, [typeFilter, statusFilter]);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    let active = true;
+    void Promise.all([
+      listReports({ type: typeFilter, status: statusFilter }),
+      listActions(),
+      listUsers(),
+    ])
+      .then(([rpts, acts, usrs]) => {
+        if (!active) return;
+        setError(null);
+        setReports(rpts);
+        setActions(acts);
+        setUsers(usrs);
+        if (focusId) {
+          const found = rpts.find((r) => r.id === focusId);
+          if (found) {
+            setSelectedReport(found);
+            setFocusId(null);
+          }
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err instanceof Error ? err.message : "Gagal memuat daftar laporan"
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [typeFilter, statusFilter, focusId]);
 
-  useEffect(() => {
-    if (user && !formReportedBy) {
-      setFormReportedBy(user.id);
-    } else if (users.length > 0 && !formReportedBy) {
-      setFormReportedBy(users[0].id);
-    }
-  }, [users, user, formReportedBy]);
-
-  useEffect(() => {
-    if (focusId && reports.length > 0) {
-      const found = reports.find((r) => r.id === focusId);
-      if (found) {
-        setSelectedReport(found);
-        setFocusId(null);
-      }
-    }
-  }, [focusId, reports]);
+  const effectiveReportedBy = formReportedBy || user?.id || users[0]?.id || "";
 
   const userMap = useMemo(() => {
     const m: Record<string, string> = {};
@@ -198,7 +214,7 @@ export default function ReportsPage() {
       setFormError("Judul, lokasi, dan deskripsi kronologi wajib diisi.");
       return;
     }
-    if (!formReportedBy) {
+    if (!effectiveReportedBy) {
       setFormError("Pilih pelapor terlebih dahulu.");
       return;
     }
@@ -211,7 +227,7 @@ export default function ReportsPage() {
         description: formDescription.trim(),
         location: formLocation.trim(),
         severity: formSeverity,
-        reported_by: formReportedBy,
+        reported_by: effectiveReportedBy,
         evidence_photo_url: formPhotoURL,
       });
       setFormTitle("");
@@ -271,8 +287,7 @@ export default function ReportsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Incident, Near-Miss & Hazard"
-        subtitle="Klik salah satu laporan untuk melihat jejak audit serta daftar Corrective Action (CAPA) yang terhubung."
+        title="Insiden, Near-Miss & Hazard"
         actions={
           <>
             <button
@@ -358,28 +373,20 @@ export default function ReportsPage() {
           })}
         </div>
 
-        <div className="flex items-center gap-2">
-          <label
-            htmlFor="status-filter"
-            className="text-xs font-medium text-slate-600"
-          >
-            Status:
-          </label>
-          <select
-            id="status-filter"
-            value={statusFilter}
-            onChange={(e) =>
-              setStatusFilter(e.target.value as ReportStatus | "")
-            }
-            className="rounded-full bg-[#0D1A12] px-3.5 py-1.5 text-xs font-medium text-white focus:outline-none cursor-pointer"
-          >
-            <option value="">Semua Status</option>
-            <option value="open">Open</option>
-            <option value="investigating">Investigasi</option>
-            <option value="action_required">Perlu Tindakan</option>
-            <option value="closed">Selesai</option>
-          </select>
-        </div>
+        <select
+          aria-label="Filter status laporan"
+          value={statusFilter}
+          onChange={(e) =>
+            setStatusFilter(e.target.value as ReportStatus | "")
+          }
+          className="rounded-full bg-[#0D1A12] px-3.5 py-1.5 text-xs font-medium text-white focus:outline-none cursor-pointer"
+        >
+          <option value="">Semua Status</option>
+          <option value="open">Open</option>
+          <option value="investigating">Investigasi</option>
+          <option value="action_required">Perlu Tindakan</option>
+          <option value="closed">Selesai</option>
+        </select>
       </div>
 
       {error && (
@@ -458,29 +465,9 @@ export default function ReportsPage() {
 
                   {canManageStatus && (
                     <div
-                      className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0 pt-2 lg:pt-0"
+                      className="flex items-center gap-2 shrink-0 pt-2 lg:pt-0"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <select
-                        aria-label={`Ubah status ${rpt.report_code}`}
-                        value={rpt.status}
-                        disabled={updatingId === rpt.id}
-                        onChange={(e) =>
-                          void handleStatusChange(
-                            rpt.id,
-                            e.target.value as ReportStatus
-                          )
-                        }
-                        className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:outline-none disabled:opacity-50"
-                      >
-                        <option value="open">Status: Open</option>
-                        <option value="investigating">Status: Investigasi</option>
-                        <option value="action_required">
-                          Status: Perlu Tindakan
-                        </option>
-                        <option value="closed">Status: Selesai</option>
-                      </select>
-
                       <Link
                         href={`/actions?new=1&source_type=safety_report&source_id=${rpt.id}`}
                         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 active:scale-[0.98]"
@@ -741,7 +728,7 @@ export default function ReportsPage() {
                 Dilaporkan Oleh
               </label>
               <select
-                value={formReportedBy}
+                value={effectiveReportedBy}
                 onChange={(e) => setFormReportedBy(e.target.value)}
                 className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
               >

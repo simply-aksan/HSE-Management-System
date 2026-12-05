@@ -117,8 +117,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
   useEffect(() => {
     if (!open) return;
-    setQuery("");
-    // Refresh silently so palette stays current
+    let active = true;
     void Promise.all([
       listReports(),
       listInspections(),
@@ -126,12 +125,16 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       listPermits(),
     ])
       .then(([r, i, a, p]) => {
+        if (!active) return;
         setReports(r);
         setInspections(i);
         setActions(a);
         setPermits(p);
       })
       .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [open]);
 
   useEffect(() => {
@@ -194,7 +197,13 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
   if (!open) return null;
 
+  const handleClose = () => {
+    setQuery("");
+    onClose();
+  };
+
   const pick = (href: string) => {
+    setQuery("");
     onClose();
     router.push(href);
   };
@@ -219,7 +228,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-900/45 pt-16 sm:pt-24 px-4 no-print">
-      <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
+      <div className="fixed inset-0" onClick={handleClose} aria-hidden="true" />
       <div
         role="dialog"
         aria-modal="true"
@@ -238,7 +247,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           />
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             aria-label="Tutup pencarian"
           >

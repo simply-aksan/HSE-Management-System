@@ -5,8 +5,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowDownRight,
   ArrowUpRight,
-  CheckCircle,
-  DotsThreeVertical,
   Plus,
   Printer,
   ShieldCheck,
@@ -61,7 +59,6 @@ export default function DashboardPage() {
 
   const loadData = useCallback(async (showSpinner = false) => {
     if (showSpinner) setLoading(true);
-    setError(null);
     try {
       const [sumData, rptData, insData, actData] = await Promise.all([
         getDashboardSummary(),
@@ -69,6 +66,7 @@ export default function DashboardPage() {
         listInspections(),
         listActions(),
       ]);
+      setError(null);
       setSummary(sumData);
       setReports(rptData);
       setInspections(insData);
@@ -83,8 +81,34 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    let active = true;
+    void Promise.all([
+      getDashboardSummary(),
+      listReports(),
+      listInspections(),
+      listActions(),
+    ])
+      .then(([sumData, rptData, insData, actData]) => {
+        if (!active) return;
+        setError(null);
+        setSummary(sumData);
+        setReports(rptData);
+        setInspections(insData);
+        setActions(actData);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err instanceof Error ? err.message : "Gagal memuat data dashboard"
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const areaStats = useMemo(
     () => buildAreaStats(reports, inspections, actions),
@@ -107,17 +131,11 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      {/* Top Bar matching reference */}
+      {/* Top Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl sm:text-[26px] font-semibold tracking-tight text-slate-900">
-            Dashboard
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Operasional K3, inspeksi lapangan, dan penyelesaian tindakan
-            perbaikan
-          </p>
-        </div>
+        <h1 className="text-2xl sm:text-[26px] font-semibold tracking-tight text-slate-900">
+          Dashboard
+        </h1>
 
         <div className="flex items-center gap-2.5 no-print">
           <button
@@ -261,14 +279,9 @@ export default function DashboardPage() {
             <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
               <div className="lg:col-span-8 rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6">
                 <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-base font-semibold text-slate-900">
-                      Safety Compliance Index
-                    </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Tren kepatuhan inspeksi & temuan mingguan (target 80%)
-                    </p>
-                  </div>
+                  <h2 className="text-base font-semibold text-slate-900">
+                    Safety Compliance Index
+                  </h2>
 
                   <select
                     aria-label="Rentang minggu"
@@ -424,13 +437,7 @@ export default function DashboardPage() {
                             </span>
                           </td>
                           <td className="py-3 pl-2 text-right font-mono tabular-nums text-slate-700">
-                            <span className="inline-flex items-center gap-1">
-                              <span>{row.totalActions} CAPA</span>
-                              <DotsThreeVertical
-                                size={14}
-                                className="text-slate-400"
-                              />
-                            </span>
+                            {row.totalActions} CAPA
                           </td>
                         </tr>
                       ))}
@@ -438,16 +445,12 @@ export default function DashboardPage() {
                   </table>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                  <span className="inline-flex items-center gap-1.5">
-                    <CheckCircle size={14} className="text-emerald-600" />
-                    <span>Klik baris area untuk menyorot di Site Radar</span>
-                  </span>
+                <div className="mt-4 pt-3 border-t border-slate-100 flex justify-end text-xs">
                   <Link
                     href="/reports"
                     className="font-medium text-emerald-700 hover:text-emerald-800"
                   >
-                    Buka Semua Laporan →
+                    Semua Laporan →
                   </Link>
                 </div>
               </div>

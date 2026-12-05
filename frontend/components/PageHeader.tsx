@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 interface PageHeaderProps {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   actions?: ReactNode;
 }
 
@@ -13,7 +13,9 @@ export function PageHeader({ title, subtitle, actions }: PageHeaderProps) {
         <h1 className="text-2xl sm:text-[26px] font-semibold tracking-tight text-slate-900">
           {title}
         </h1>
-        <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>
+        {subtitle && (
+          <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>
+        )}
       </div>
       {actions && (
         <div className="flex flex-wrap items-center gap-2 no-print">

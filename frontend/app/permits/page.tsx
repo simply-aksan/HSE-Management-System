@@ -83,32 +83,35 @@ export default function PermitsPage() {
   const [safetyPrecautions, setSafetyPrecautions] = useState("");
 
   useEffect(() => {
-    const now = new Date();
-    const toLocalInput = (d: Date) =>
-      new Date(d.getTime() - d.getTimezoneOffset() * 60000)
-        .toISOString()
-        .slice(0, 16);
-    const end = new Date(now.getTime() + 8 * 60 * 60 * 1000);
-    setValidFrom(toLocalInput(now));
-    setValidUntil(toLocalInput(end));
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      const now = new Date();
+      const toLocalInput = (d: Date) =>
+        new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+          .toISOString()
+          .slice(0, 16);
+      const end = new Date(now.getTime() + 8 * 60 * 60 * 1000);
+      setValidFrom(toLocalInput(now));
+      setValidUntil(toLocalInput(end));
 
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("new") === "1") setCreateOpen(true);
-    const f = params.get("focus");
-    if (f) setFocusId(f);
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("new") === "1") setCreateOpen(true);
+      const f = params.get("focus");
+      if (f) setFocusId(f);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const loadData = useCallback(async () => {
-    const key = permitCacheKey({ status: statusFilter });
-    if (getCached<WorkPermit[]>(key) === undefined) {
-      setLoading(true);
-    }
-    setError(null);
     try {
       const [ptwList, usrList] = await Promise.all([
         listPermits({ status: statusFilter }),
         listUsers(),
       ]);
+      setError(null);
       setPermits(ptwList);
       setUsers(usrList);
     } catch (err) {
@@ -121,25 +124,40 @@ export default function PermitsPage() {
   }, [statusFilter]);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    let active = true;
+    void Promise.all([listPermits({ status: statusFilter }), listUsers()])
+      .then(([ptwList, usrList]) => {
+        if (!active) return;
+        setError(null);
+        setPermits(ptwList);
+        setUsers(usrList);
+        if (focusId) {
+          const found = ptwList.find((p) => p.id === focusId);
+          if (found) {
+            setSelectedPermit(found);
+            setFocusId(null);
+          }
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err instanceof Error ? err.message : "Gagal memuat daftar izin kerja"
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [statusFilter, focusId]);
 
-  useEffect(() => {
-    if (users.length > 0 && !requestedBy) {
-      const spv = users.find((u) => u.role === "supervisor") || users[0];
-      setRequestedBy(spv.id);
-    }
-  }, [users, requestedBy]);
-
-  useEffect(() => {
-    if (focusId && permits.length > 0) {
-      const found = permits.find((p) => p.id === focusId);
-      if (found) {
-        setSelectedPermit(found);
-        setFocusId(null);
-      }
-    }
-  }, [focusId, permits]);
+  const effectiveRequestedBy =
+    requestedBy ||
+    users.find((u) => u.role === "supervisor")?.id ||
+    users[0]?.id ||
+    "";
 
   const userMap = useMemo(() => {
     const m: Record<string, string> = {};
@@ -210,7 +228,7 @@ export default function PermitsPage() {
         risk_level: riskLevel,
         valid_from: fromISO,
         valid_until: untilISO,
-        requested_by: requestedBy,
+        requested_by: effectiveRequestedBy,
         safety_precautions: safetyPrecautions.trim(),
       });
       setTitle("");
@@ -261,8 +279,7 @@ export default function PermitsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Izin Kerja Risiko Tinggi (PTW)"
-        subtitle="Kendalikan pekerjaan panas, ketinggian, kelistrikan LOTO, dan ruang terbatas lewat alur persetujuan HSE."
+        title="Izin Kerja (PTW)"
         actions={
           <>
             <button
@@ -395,18 +412,14 @@ export default function PermitsPage() {
                     {ptw.title}
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Lokasi: {ptw.location} · Pemohon:{" "}
-                    {userMap[ptw.requested_by] || ptw.requested_by} · Berlaku:{" "}
+                    {ptw.location} ·{" "}
+                    {userMap[ptw.requested_by] || ptw.requested_by} ·{" "}
                     <span className="font-mono">
                       {formatDateTimeID(ptw.valid_from)} →{" "}
                       {formatDateTimeID(ptw.valid_until)}
                     </span>
                   </p>
                 </div>
-
-                <span className="self-start lg:self-center shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700">
-                  Tinjau & Proses
-                </span>
               </div>
             </article>
           ))}
@@ -631,7 +644,7 @@ export default function PermitsPage() {
                 Pemohon
               </label>
               <select
-                value={requestedBy}
+                value={effectiveRequestedBy}
                 onChange={(e) => setRequestedBy(e.target.value)}
                 className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               >

@@ -115,37 +115,37 @@ export default function ActionsPage() {
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
   useEffect(() => {
-    const now = new Date();
-    setTodayISO(now.toISOString().slice(0, 10));
-    const defaultDue = new Date(now);
-    defaultDue.setDate(defaultDue.getDate() + 3);
-    setDueDate(defaultDue.toISOString().slice(0, 10));
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      const now = new Date();
+      setTodayISO(now.toISOString().slice(0, 10));
+      const defaultDue = new Date(now);
+      defaultDue.setDate(defaultDue.getDate() + 3);
+      setDueDate(defaultDue.toISOString().slice(0, 10));
 
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("new") === "1") {
-      setCreateOpen(true);
-    }
-    const st = params.get("source_type");
-    const sid = params.get("source_id");
-    if (st === "safety_report" || st === "inspection") {
-      setSourceType(st);
-    }
-    if (sid) {
-      setSourceId(sid);
-    }
-    const f = params.get("focus");
-    if (f) setFocusId(f);
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("new") === "1") setCreateOpen(true);
+      const st = params.get("source_type");
+      const sid = params.get("source_id");
+      if (st === "safety_report" || st === "inspection") setSourceType(st);
+      if (sid) setSourceId(sid);
+      const f = params.get("focus");
+      if (f) setFocusId(f);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const openUpdateDrawer = useCallback((act: CorrectiveAction) => {
+    setEditingAction(act);
+    setNextStatus(act.status);
+    setVerificationNotes(act.verification_notes || "");
+    setEvidencePhotoURL(act.evidence_photo_url || "");
   }, []);
 
   const loadData = useCallback(async () => {
-    const key = actionCacheKey({
-      status: statusFilter,
-      priority: priorityFilter,
-    });
-    if (getCached<CorrectiveAction[]>(key) === undefined) {
-      setLoading(true);
-    }
-    setError(null);
     try {
       const [actList, rptList, insList, usrList] = await Promise.all([
         listActions({ status: statusFilter, priority: priorityFilter }),
@@ -153,6 +153,7 @@ export default function ActionsPage() {
         listInspections(),
         listUsers(),
       ]);
+      setError(null);
       setActions(actList);
       setReports(rptList);
       setInspections(insList);
@@ -169,45 +170,58 @@ export default function ActionsPage() {
   }, [statusFilter, priorityFilter]);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    let active = true;
+    void Promise.all([
+      listActions({ status: statusFilter, priority: priorityFilter }),
+      listReports(),
+      listInspections(),
+      listUsers(),
+    ])
+      .then(([actList, rptList, insList, usrList]) => {
+        if (!active) return;
+        setError(null);
+        setActions(actList);
+        setReports(rptList);
+        setInspections(insList);
+        setUsers(usrList);
+        if (focusId) {
+          const found = actList.find((a) => a.id === focusId);
+          if (found) {
+            openUpdateDrawer(found);
+            setFocusId(null);
+          }
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Gagal memuat daftar corrective action"
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [statusFilter, priorityFilter, focusId, openUpdateDrawer]);
 
-  useEffect(() => {
-    if (users.length > 0 && !assignedTo) {
-      const spv = users.find((u) => u.role === "supervisor") || users[0];
-      setAssignedTo(spv.id);
-    }
-  }, [users, assignedTo]);
+  const effectiveAssignedTo =
+    assignedTo ||
+    users.find((u) => u.role === "supervisor")?.id ||
+    users[0]?.id ||
+    "";
 
-  useEffect(() => {
-    if (sourceType === "safety_report") {
-      if (reports.length > 0 && !reports.some((r) => r.id === sourceId)) {
-        setSourceId(reports[0].id);
-      }
-    } else if (
-      inspections.length > 0 &&
-      !inspections.some((i) => i.id === sourceId)
-    ) {
-      setSourceId(inspections[0].id);
-    }
-  }, [sourceType, reports, inspections, sourceId]);
-
-  const openUpdateDrawer = useCallback((act: CorrectiveAction) => {
-    setEditingAction(act);
-    setNextStatus(act.status);
-    setVerificationNotes(act.verification_notes || "");
-    setEvidencePhotoURL(act.evidence_photo_url || "");
-  }, []);
-
-  useEffect(() => {
-    if (focusId && actions.length > 0) {
-      const found = actions.find((a) => a.id === focusId);
-      if (found) {
-        openUpdateDrawer(found);
-        setFocusId(null);
-      }
-    }
-  }, [focusId, actions, openUpdateDrawer]);
+  const effectiveSourceId =
+    sourceType === "safety_report"
+      ? reports.some((r) => r.id === sourceId)
+        ? sourceId
+        : reports[0]?.id || ""
+      : inspections.some((i) => i.id === sourceId)
+      ? sourceId
+      : inspections[0]?.id || "";
 
   const userMap = useMemo(() => {
     const m: Record<string, string> = {};
@@ -231,7 +245,7 @@ export default function ActionsPage() {
     e.preventDefault();
     setFormError(null);
 
-    if (!title.trim() || !sourceId || !assignedTo || !dueDate) {
+    if (!title.trim() || !effectiveSourceId || !effectiveAssignedTo || !dueDate) {
       setFormError(
         "Judul, sumber temuan, PIC, dan tenggat waktu wajib diisi."
       );
@@ -245,9 +259,9 @@ export default function ActionsPage() {
         description: description.trim(),
         source_type: sourceType,
         ...(sourceType === "safety_report"
-          ? { safety_report_id: sourceId }
-          : { inspection_id: sourceId }),
-        assigned_to: assignedTo,
+          ? { safety_report_id: effectiveSourceId }
+          : { inspection_id: effectiveSourceId }),
+        assigned_to: effectiveAssignedTo,
         priority,
         due_date: dueDate,
       });
@@ -347,8 +361,7 @@ export default function ActionsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Corrective Action Tracking (CAPA)"
-        subtitle="Pantau alur perbaikan dari Open hingga Ditutup lewat tampilan papan Kanban atau daftar terperinci."
+        title="Corrective Actions (CAPA)"
         actions={
           <>
             <button
@@ -448,56 +461,38 @@ export default function ActionsPage() {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           {viewMode === "list" && (
-            <div className="flex items-center gap-2">
-              <label
-                htmlFor="capa-status"
-                className="text-xs font-medium text-slate-600"
-              >
-                Status:
-              </label>
-              <select
-                id="capa-status"
-                value={statusFilter}
-                onChange={(e) =>
-                  setStatusFilter(e.target.value as ActionStatus | "")
-                }
-                className="rounded-full bg-[#0D1A12] px-3.5 py-1.5 text-xs font-medium text-white focus:outline-none cursor-pointer"
-              >
-                <option value="">Semua Status</option>
-                <option value="open">Open</option>
-                <option value="in_progress">Dikerjakan</option>
-                <option value="pending_verification">
-                  Menunggu Verifikasi
-                </option>
-                <option value="closed">Ditutup</option>
-              </select>
-            </div>
-          )}
-
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="capa-priority"
-              className="text-xs font-medium text-slate-600"
-            >
-              Prioritas:
-            </label>
             <select
-              id="capa-priority"
-              value={priorityFilter}
+              aria-label="Filter status CAPA"
+              value={statusFilter}
               onChange={(e) =>
-                setPriorityFilter(e.target.value as ActionPriority | "")
+                setStatusFilter(e.target.value as ActionStatus | "")
               }
               className="rounded-full bg-[#0D1A12] px-3.5 py-1.5 text-xs font-medium text-white focus:outline-none cursor-pointer"
             >
-              <option value="">Semua Prioritas</option>
-              <option value="urgent">Urgent</option>
-              <option value="high">High</option>
-              <option value="medium">Medium</option>
-              <option value="low">Low</option>
+              <option value="">Semua Status</option>
+              <option value="open">Open</option>
+              <option value="in_progress">Dikerjakan</option>
+              <option value="pending_verification">Menunggu Verifikasi</option>
+              <option value="closed">Ditutup</option>
             </select>
-          </div>
+          )}
+
+          <select
+            aria-label="Filter prioritas CAPA"
+            value={priorityFilter}
+            onChange={(e) =>
+              setPriorityFilter(e.target.value as ActionPriority | "")
+            }
+            className="rounded-full bg-[#0D1A12] px-3.5 py-1.5 text-xs font-medium text-white focus:outline-none cursor-pointer"
+          >
+            <option value="">Semua Prioritas</option>
+            <option value="urgent">Urgent</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
         </div>
       </div>
 
@@ -661,21 +656,10 @@ export default function ActionsPage() {
 
                     {act.verification_notes && (
                       <p className="text-xs text-emerald-800 bg-emerald-50/70 border border-emerald-200/70 rounded-lg px-3 py-2 mt-2">
-                        Catatan Verifikasi: {act.verification_notes}
+                        {act.verification_notes}
                       </p>
                     )}
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openUpdateDrawer(act);
-                    }}
-                    className="self-start shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 active:scale-[0.98]"
-                  >
-                    Perbarui Progres
-                  </button>
                 </div>
               </article>
             );
@@ -738,7 +722,7 @@ export default function ActionsPage() {
               Referensi Dokumen Sumber
             </label>
             <select
-              value={sourceId}
+              value={effectiveSourceId}
               onChange={(e) => setSourceId(e.target.value)}
               className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
             >
@@ -775,7 +759,7 @@ export default function ActionsPage() {
                 Penanggung Jawab (PIC)
               </label>
               <select
-                value={assignedTo}
+                value={effectiveAssignedTo}
                 onChange={(e) => setAssignedTo(e.target.value)}
                 className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               >
