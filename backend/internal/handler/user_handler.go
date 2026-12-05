@@ -1,10 +1,10 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 
+	"hse-backend/internal/auth"
 	"hse-backend/internal/domain"
 	"hse-backend/internal/repository"
 )
@@ -39,8 +39,8 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 
 func (h *UserHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var input domain.CreateUserInput
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-		writeError(w, http.StatusBadRequest, "format JSON tidak valid")
+	if err := decodeJSON(w, r, &input); err != nil {
+		writeError(w, http.StatusBadRequest, "format JSON tidak valid atau terlalu besar")
 		return
 	}
 	if err := input.Validate(); err != nil {
@@ -66,12 +66,16 @@ func (h *UserHandler) Create(w http.ResponseWriter, r *http.Request) {
 func (h *UserHandler) UpdateRole(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	var input domain.UpdateUserInput
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-		writeError(w, http.StatusBadRequest, "format JSON tidak valid")
+	if err := decodeJSON(w, r, &input); err != nil {
+		writeError(w, http.StatusBadRequest, "format JSON tidak valid atau terlalu besar")
 		return
 	}
 	if !domain.IsValidUserRole(input.Role) {
 		writeError(w, http.StatusBadRequest, "role harus salah satu dari: admin, hse_officer, supervisor, worker")
+		return
+	}
+	if claims, ok := auth.ClaimsFromContext(r.Context()); ok && claims.UserID == id && input.Role != "admin" {
+		writeError(w, http.StatusBadRequest, "admin tidak dapat menurunkan peran akunnya sendiri")
 		return
 	}
 

@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -45,8 +44,8 @@ func (h *CorrectiveActionHandler) List(w http.ResponseWriter, r *http.Request) {
 
 func (h *CorrectiveActionHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var input domain.CreateCorrectiveActionInput
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-		writeError(w, http.StatusBadRequest, "format JSON tidak valid")
+	if err := decodeJSON(w, r, &input); err != nil {
+		writeError(w, http.StatusBadRequest, "format JSON tidak valid atau terlalu besar")
 		return
 	}
 	if err := input.Validate(); err != nil {
@@ -56,6 +55,10 @@ func (h *CorrectiveActionHandler) Create(w http.ResponseWriter, r *http.Request)
 
 	created, err := h.repo.Create(r.Context(), input)
 	if err != nil {
+		if errors.Is(err, repository.ErrInvalidReference) {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "gagal menyimpan corrective action")
 		return
 	}
@@ -72,12 +75,16 @@ func (h *CorrectiveActionHandler) UpdateStatus(w http.ResponseWriter, r *http.Re
 		VerificationNotes string              `json:"verification_notes"`
 		EvidencePhotoURL  string              `json:"evidence_photo_url"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "format JSON tidak valid")
+	if err := decodeJSON(w, r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, "format JSON tidak valid atau terlalu besar")
 		return
 	}
 	if !domain.IsValidActionStatus(body.Status) {
 		writeError(w, http.StatusBadRequest, "status harus salah satu dari: open, in_progress, pending_verification, closed")
+		return
+	}
+	if err := domain.ValidatePhotoURL(body.EvidencePhotoURL); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 

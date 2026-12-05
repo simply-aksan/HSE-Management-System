@@ -1,10 +1,11 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
+	"hse-backend/internal/auth"
 	"hse-backend/internal/domain"
 	"hse-backend/internal/repository"
 )
@@ -47,9 +48,15 @@ func (h *ReportHandler) List(w http.ResponseWriter, r *http.Request) {
 
 func (h *ReportHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var input domain.CreateReportInput
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-		writeError(w, http.StatusBadRequest, "format JSON tidak valid")
+	if err := decodeJSON(w, r, &input); err != nil {
+		writeError(w, http.StatusBadRequest, "format JSON tidak valid atau terlalu besar")
 		return
+	}
+
+	if claims, ok := auth.ClaimsFromContext(r.Context()); ok {
+		if claims.Role == "worker" || strings.TrimSpace(input.ReportedBy) == "" {
+			input.ReportedBy = claims.UserID
+		}
 	}
 
 	if err := input.Validate(); err != nil {
@@ -59,6 +66,10 @@ func (h *ReportHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	created, err := h.repo.Create(r.Context(), input)
 	if err != nil {
+		if errors.Is(err, repository.ErrInvalidReference) {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "gagal menyimpan laporan")
 		return
 	}
@@ -91,8 +102,8 @@ func (h *ReportHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Status domain.ReportStatus `json:"status"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "format JSON tidak valid")
+	if err := decodeJSON(w, r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, "format JSON tidak valid atau terlalu besar")
 		return
 	}
 	if !domain.IsValidStatus(body.Status) {

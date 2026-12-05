@@ -1,10 +1,11 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
+	"hse-backend/internal/auth"
 	"hse-backend/internal/domain"
 	"hse-backend/internal/repository"
 )
@@ -44,9 +45,14 @@ func (h *PermitHandler) List(w http.ResponseWriter, r *http.Request) {
 
 func (h *PermitHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var input domain.CreatePermitInput
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-		writeError(w, http.StatusBadRequest, "format JSON tidak valid")
+	if err := decodeJSON(w, r, &input); err != nil {
+		writeError(w, http.StatusBadRequest, "format JSON tidak valid atau terlalu besar")
 		return
+	}
+	if claims, ok := auth.ClaimsFromContext(r.Context()); ok {
+		if claims.Role == "supervisor" || strings.TrimSpace(input.RequestedBy) == "" {
+			input.RequestedBy = claims.UserID
+		}
 	}
 	if err := input.Validate(); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -55,6 +61,10 @@ func (h *PermitHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	created, err := h.repo.Create(r.Context(), input)
 	if err != nil {
+		if errors.Is(err, repository.ErrInvalidReference) {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "gagal menyimpan izin kerja")
 		return
 	}
@@ -70,8 +80,8 @@ func (h *PermitHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		Status     domain.PermitStatus `json:"status"`
 		ApprovedBy *string             `json:"approved_by,omitempty"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusBadRequest, "format JSON tidak valid")
+	if err := decodeJSON(w, r, &body); err != nil {
+		writeError(w, http.StatusBadRequest, "format JSON tidak valid atau terlalu besar")
 		return
 	}
 	if !domain.IsValidPermitStatus(body.Status) {
@@ -79,7 +89,14 @@ func (h *PermitHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	updated, err := h.repo.UpdateStatus(r.Context(), id, body.Status, body.ApprovedBy)
+	// Catat penyetuju asli dari JWT claims agar tidak bisa dipalsukan oleh client
+	approver := body.ApprovedBy
+	if claims, ok := auth.ClaimsFromContext(r.Context()); ok {
+		uid := claims.UserID
+		approver = &uid
+	}
+
+	updated, err := h.repo.UpdateStatus(r.Context(), id, body.Status, approver)
 	if err != nil {
 		if errors.Is(err, repository.ErrPermitNotFound) {
 			writeError(w, http.StatusNotFound, err.Error())

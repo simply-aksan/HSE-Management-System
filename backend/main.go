@@ -3,8 +3,12 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
+	"os/signal"
+	"strings"
+	"syscall"
 	"time"
 
 	"hse-backend/internal/auth"
@@ -30,8 +34,10 @@ func main() {
 	port := config.GetEnv("PORT", "8080")
 	jwtSecret := config.GetEnv("JWT_SECRET", "safetix-hse-dev-secret-change-in-prod")
 	appBaseURL := config.GetEnv("APP_BASE_URL", "http://localhost:3000")
+	corsOriginsRaw := config.GetEnv("CORS_ALLOWED_ORIGINS", appBaseURL+",http://127.0.0.1:3000")
 
 	tokenSvc := auth.NewTokenService(jwtSecret, 24*time.Hour)
+	authLimiter := auth.NewRateLimiter(25, time.Minute)
 	mailSvc := mailer.New(mailer.Config{
 		Host:       config.GetEnv("SMTP_HOST", ""),
 		Port:       config.GetEnv("SMTP_PORT", "587"),
@@ -41,7 +47,7 @@ func main() {
 		AppBaseURL: appBaseURL,
 	})
 
-	// Hash default password untuk inisialisasi akun seed (tidak akan menimpa password yang sudah di-hash bcrypt)
+	// Hash default password untuk inisialisasi akun seed (tidak menimpa password bcrypt yang sudah ada)
 	adminPassHash, err := auth.HashPassword(config.GetEnv("ADMIN_DEFAULT_PASSWORD", "AdminHSE123!"))
 	if err != nil {
 		log.Fatalf("Gagal menyiapkan hash admin: %v", err)
@@ -118,7 +124,7 @@ func main() {
 			SMTPConfigured: mailSvc.IsSMTPConfigured(),
 		})
 	})
-	authH.RegisterRoutes(mux)
+	authH.RegisterRoutesWithLimiter(mux, authLimiter)
 	mux.HandleFunc("GET /uploads/{filename}", uploadH.ServePhoto)
 
 	// Endpoint Terproteksi Autentikasi & Otoritas (RBAC)
@@ -135,50 +141,90 @@ func main() {
 		return auth.RequireRoles(tokenSvc, []string{"admin", "hse_officer", "supervisor"}, h)
 	}
 
-	// Upload foto bukti lapangan (semua user terautentikasi)
 	mux.HandleFunc("POST /api/uploads", allAuthenticated(uploadH.UploadPhoto))
 
-	// Dashboard & Activity
 	mux.HandleFunc("GET /api/dashboard/summary", allAuthenticated(dashboardH.GetSummary))
 	mux.HandleFunc("GET /api/activity", allAuthenticated(activityH.ListRecent))
 
-	// Tim & Peran K3 (baca semua role; tambah/ubah peran khusus Admin)
 	mux.HandleFunc("GET /api/users", allAuthenticated(userH.List))
 	mux.HandleFunc("POST /api/users", adminOnly(userH.Create))
 	mux.HandleFunc("PATCH /api/users/{id}", adminOnly(userH.UpdateRole))
 
-	// Laporan Incident, Near-Miss, Hazard (semua pekerja bisa lapor; ubah status mulai Supervisor ke atas)
 	mux.HandleFunc("GET /api/reports", allAuthenticated(reportH.List))
 	mux.HandleFunc("POST /api/reports", allAuthenticated(reportH.Create))
 	mux.HandleFunc("GET /api/reports/{id}", allAuthenticated(reportH.GetByID))
 	mux.HandleFunc("PATCH /api/reports/{id}/status", supervisorsUp(reportH.UpdateStatus))
 
-	// Safety Inspection (semua bisa baca; buat inspeksi mulai Supervisor ke atas)
 	mux.HandleFunc("GET /api/inspections", allAuthenticated(inspectionH.List))
 	mux.HandleFunc("POST /api/inspections", supervisorsUp(inspectionH.Create))
 	mux.HandleFunc("GET /api/inspections/{id}", allAuthenticated(inspectionH.GetByID))
 
-	// Corrective Action (CAPA)
 	mux.HandleFunc("GET /api/actions", allAuthenticated(actionH.List))
 	mux.HandleFunc("POST /api/actions", supervisorsUp(actionH.Create))
 	mux.HandleFunc("PATCH /api/actions/{id}/status", supervisorsUp(actionH.UpdateStatus))
 
-	// Permit to Work (PTW): ajukan mulai Supervisor ke atas; approve/reject/close khusus HSE Officer & Admin
 	mux.HandleFunc("GET /api/permits", allAuthenticated(permitH.List))
 	mux.HandleFunc("POST /api/permits", supervisorsUp(permitH.Create))
 	mux.HandleFunc("PATCH /api/permits/{id}/status", officersOnly(permitH.UpdateStatus))
 
-	addr := ":" + port
-	log.Printf("Server HSE Backend berjalan di http://localhost%s (mode=%s, smtp=%v)\n", addr, storageMode, mailSvc.IsSMTPConfigured())
-	if err := http.ListenAndServe(addr, withCORS(mux)); err != nil {
-		log.Fatal(err)
+	allowedOrigins := parseOrigins(corsOriginsRaw)
+	srv := &http.Server{
+		Addr:              ":" + port,
+		Handler:           withSecurityAndCORS(allowedOrigins, mux),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	go func() {
+		log.Printf("Server HSE Backend berjalan di http://localhost:%s (mode=%s, smtp=%v)\n", port, storageMode, mailSvc.IsSMTPConfigured())
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("Server error: %v", err)
+		}
+	}()
+
+	<-ctx.Done()
+	log.Println("Mematikan server HSE Backend secara bersih...")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Printf("Shutdown server timeout: %v", err)
 	}
 }
 
-// withCORS mengizinkan frontend (misal Next.js di localhost:3000) mengakses API Go
-func withCORS(next http.Handler) http.Handler {
+func parseOrigins(raw string) map[string]struct{} {
+	res := make(map[string]struct{})
+	for _, part := range strings.Split(raw, ",") {
+		o := strings.TrimRight(strings.TrimSpace(part), "/")
+		if o != "" {
+			res[o] = struct{}{}
+		}
+	}
+	return res
+}
+
+// withSecurityAndCORS menerapkan header keamanan standar dan pembatasan origin CORS
+func withSecurityAndCORS(allowedOrigins map[string]struct{}, next http.Handler) http.Handler {
+	_, allowAny := allowedOrigins["*"]
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+
+		origin := strings.TrimRight(r.Header.Get("Origin"), "/")
+		if origin != "" {
+			if allowAny {
+				w.Header().Set("Access-Control-Allow-Origin", "*")
+			} else if _, ok := allowedOrigins[origin]; ok {
+				w.Header().Set("Access-Control-Allow-Origin", origin)
+				w.Header().Set("Vary", "Origin")
+			}
+		}
+
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 

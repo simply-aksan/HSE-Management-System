@@ -36,6 +36,9 @@ func (r *PostgresCorrectiveActionRepository) Create(ctx context.Context, input d
 	`, code, input.Title, input.Description, string(input.SourceType), input.SafetyReportID, input.InspectionID, input.AssignedTo, string(input.Priority), input.DueDate, input.EvidencePhotoURL).
 		Scan(&out.ID, &out.ActionCode, &out.Title, &out.Description, &out.SourceType, &out.SafetyReportID, &out.InspectionID, &out.AssignedTo, &out.Priority, &out.Status, &out.DueDate, &out.CompletedAt, &out.VerificationNotes, &out.EvidencePhotoURL, &out.CreatedAt, &out.UpdatedAt)
 
+	if isInvalidUUID(err) || isForeignKeyViolation(err) {
+		return domain.CorrectiveAction{}, ErrInvalidReference
+	}
 	return out, err
 }
 
@@ -92,7 +95,7 @@ func (r *PostgresCorrectiveActionRepository) UpdateStatus(ctx context.Context, i
 	`, id, string(status), notes, evidencePhotoURL).
 		Scan(&act.ID, &act.ActionCode, &act.Title, &act.Description, &act.SourceType, &act.SafetyReportID, &act.InspectionID, &act.AssignedTo, &act.Priority, &act.Status, &act.DueDate, &act.CompletedAt, &act.VerificationNotes, &act.EvidencePhotoURL, &act.CreatedAt, &act.UpdatedAt)
 
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
 		return domain.CorrectiveAction{}, ErrActionNotFound
 	}
 	return act, err

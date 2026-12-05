@@ -1,10 +1,11 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
+	"hse-backend/internal/auth"
 	"hse-backend/internal/domain"
 	"hse-backend/internal/repository"
 )
@@ -44,9 +45,12 @@ func (h *InspectionHandler) List(w http.ResponseWriter, r *http.Request) {
 
 func (h *InspectionHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var input domain.CreateInspectionInput
-	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-		writeError(w, http.StatusBadRequest, "format JSON tidak valid")
+	if err := decodeJSON(w, r, &input); err != nil {
+		writeError(w, http.StatusBadRequest, "format JSON tidak valid atau terlalu besar")
 		return
+	}
+	if claims, ok := auth.ClaimsFromContext(r.Context()); ok && strings.TrimSpace(input.InspectorID) == "" {
+		input.InspectorID = claims.UserID
 	}
 	if err := input.Validate(); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -55,6 +59,10 @@ func (h *InspectionHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	created, err := h.repo.Create(r.Context(), input)
 	if err != nil {
+		if errors.Is(err, repository.ErrInvalidReference) {
+			writeError(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "gagal menyimpan inspeksi")
 		return
 	}

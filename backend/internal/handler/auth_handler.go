@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -27,15 +26,25 @@ func NewAuthHandler(repo repository.AuthRepository, tokens *auth.TokenService, m
 	}
 }
 
-func (h *AuthHandler) RegisterRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/auth/register", h.Register)
-	mux.HandleFunc("POST /api/auth/verify-email", h.VerifyEmail)
-	mux.HandleFunc("POST /api/auth/resend-verification", h.ResendVerification)
-	mux.HandleFunc("POST /api/auth/login", h.Login)
-	mux.HandleFunc("POST /api/auth/forgot-password", h.ForgotPassword)
-	mux.HandleFunc("POST /api/auth/reset-password", h.ResetPassword)
+func (h *AuthHandler) RegisterRoutesWithLimiter(mux *http.ServeMux, limiter *auth.RateLimiter) {
+	wrap := func(fn http.HandlerFunc) http.HandlerFunc {
+		if limiter == nil {
+			return fn
+		}
+		return limiter.Wrap(fn)
+	}
+	mux.HandleFunc("POST /api/auth/register", wrap(h.Register))
+	mux.HandleFunc("POST /api/auth/verify-email", wrap(h.VerifyEmail))
+	mux.HandleFunc("POST /api/auth/resend-verification", wrap(h.ResendVerification))
+	mux.HandleFunc("POST /api/auth/login", wrap(h.Login))
+	mux.HandleFunc("POST /api/auth/forgot-password", wrap(h.ForgotPassword))
+	mux.HandleFunc("POST /api/auth/reset-password", wrap(h.ResetPassword))
 	mux.HandleFunc("GET /api/auth/me", auth.RequireAuth(h.tokens, h.Me))
 	mux.HandleFunc("POST /api/auth/change-password", auth.RequireAuth(h.tokens, h.ChangePassword))
+}
+
+func (h *AuthHandler) RegisterRoutes(mux *http.ServeMux) {
+	h.RegisterRoutesWithLimiter(mux, nil)
 }
 
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
@@ -45,7 +54,7 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		Password   string `json:"password"`
 		Department string `json:"department"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := decodeJSON(w, r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, "format JSON tidak valid")
 		return
 	}
@@ -114,7 +123,7 @@ func (h *AuthHandler) VerifyEmail(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Token string `json:"token"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.Token) == "" {
+	if err := decodeJSON(w, r, &body); err != nil || strings.TrimSpace(body.Token) == "" {
 		writeError(w, http.StatusBadRequest, "token verifikasi wajib diisi")
 		return
 	}
@@ -138,7 +147,7 @@ func (h *AuthHandler) ResendVerification(w http.ResponseWriter, r *http.Request)
 	var body struct {
 		Email string `json:"email"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.Email) == "" {
+	if err := decodeJSON(w, r, &body); err != nil || strings.TrimSpace(body.Email) == "" {
 		writeError(w, http.StatusBadRequest, "email wajib diisi")
 		return
 	}
@@ -162,7 +171,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		Email    string `json:"email"`
 		Password string `json:"password"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := decodeJSON(w, r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, "format JSON tidak valid")
 		return
 	}
@@ -210,7 +219,7 @@ func (h *AuthHandler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Email string `json:"email"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := decodeJSON(w, r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, "format JSON tidak valid")
 		return
 	}
@@ -252,7 +261,7 @@ func (h *AuthHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		Token       string `json:"token"`
 		NewPassword string `json:"new_password"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := decodeJSON(w, r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, "format JSON tidak valid")
 		return
 	}
@@ -299,7 +308,7 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		CurrentPassword string `json:"current_password"`
 		NewPassword     string `json:"new_password"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := decodeJSON(w, r, &body); err != nil {
 		writeError(w, http.StatusBadRequest, "format JSON tidak valid")
 		return
 	}

@@ -24,6 +24,9 @@ func NewPostgresInspectionRepository(pool *pgxpool.Pool) *PostgresInspectionRepo
 func (r *PostgresInspectionRepository) Create(ctx context.Context, input domain.CreateInspectionInput) (domain.Inspection, error) {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
+		if isInvalidUUID(err) || isForeignKeyViolation(err) {
+			return domain.Inspection{}, ErrInvalidReference
+		}
 		return domain.Inspection{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
@@ -50,6 +53,9 @@ func (r *PostgresInspectionRepository) Create(ctx context.Context, input domain.
 	`, code, input.Title, input.Location, string(input.Category), string(overall), input.InspectorID).
 		Scan(&ins.ID, &ins.InspectionCode, &ins.Title, &ins.Location, &ins.Category, &ins.Status, &ins.OverallResult, &ins.InspectorID, &ins.InspectedAt, &ins.CreatedAt, &ins.UpdatedAt)
 	if err != nil {
+		if isInvalidUUID(err) || isForeignKeyViolation(err) {
+			return domain.Inspection{}, ErrInvalidReference
+		}
 		return domain.Inspection{}, err
 	}
 
@@ -159,15 +165,21 @@ func (r *PostgresInspectionRepository) GetByID(ctx context.Context, id string) (
 		WHERE id = $1::uuid
 	`, id).Scan(&ins.ID, &ins.InspectionCode, &ins.Title, &ins.Location, &ins.Category, &ins.Status, &ins.OverallResult, &ins.InspectorID, &ins.InspectedAt, &ins.CreatedAt, &ins.UpdatedAt)
 
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
 		return domain.Inspection{}, ErrInspectionNotFound
 	}
 	if err != nil {
+		if isInvalidUUID(err) || isForeignKeyViolation(err) {
+			return domain.Inspection{}, ErrInvalidReference
+		}
 		return domain.Inspection{}, err
 	}
 
 	items, err := r.loadItems(ctx, ins.ID)
 	if err != nil {
+		if isInvalidUUID(err) || isForeignKeyViolation(err) {
+			return domain.Inspection{}, ErrInvalidReference
+		}
 		return domain.Inspection{}, err
 	}
 	ins.Items = items

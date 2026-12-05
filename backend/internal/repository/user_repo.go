@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"hse-backend/internal/auth"
 	"hse-backend/internal/domain"
 )
 
@@ -125,12 +126,22 @@ func (r *PostgresUserRepository) List(ctx context.Context) ([]domain.User, error
 }
 
 func (r *PostgresUserRepository) Create(ctx context.Context, input domain.CreateUserInput) (domain.User, error) {
+	// Buat hash bcrypt acak yang kuat untuk anggota baru (mereka bisa reset password lewat email)
+	rawRand, _, err := auth.GenerateSecureToken()
+	if err != nil {
+		return domain.User{}, err
+	}
+	passHash, err := auth.HashPassword(rawRand)
+	if err != nil {
+		return domain.User{}, err
+	}
+
 	var u domain.User
-	err := r.pool.QueryRow(ctx, `
+	err = r.pool.QueryRow(ctx, `
 		INSERT INTO users (name, email, password_hash, role, department, email_verified)
-		VALUES ($1, $2, 'PENDING_BCRYPT_INIT', $3, $4, TRUE)
+		VALUES ($1, $2, $3, $4, $5, TRUE)
 		RETURNING id::text, name, email, role, department, email_verified, created_at
-	`, strings.TrimSpace(input.Name), strings.TrimSpace(strings.ToLower(input.Email)), input.Role, strings.TrimSpace(input.Department)).
+	`, strings.TrimSpace(input.Name), strings.TrimSpace(strings.ToLower(input.Email)), passHash, input.Role, strings.TrimSpace(input.Department)).
 		Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.Department, &u.EmailVerified, &u.CreatedAt)
 
 	if err != nil {
@@ -155,7 +166,7 @@ func (r *PostgresUserRepository) UpdateRole(ctx context.Context, id, role, depar
 	`, id, role, strings.TrimSpace(department)).
 		Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.Department, &u.EmailVerified, &u.CreatedAt)
 
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
 		return domain.User{}, ErrUserNotFound
 	}
 	return u, err

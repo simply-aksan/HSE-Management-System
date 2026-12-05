@@ -52,6 +52,9 @@ func (r *PostgresReportRepository) Create(ctx context.Context, input domain.Crea
 	`, reportCode, string(input.Type), input.Title, input.Description, input.Location, string(input.Severity), occurredAt, input.ReportedBy, input.EvidencePhotoURL).
 		Scan(&out.ID, &out.ReportCode, &out.Type, &out.Title, &out.Description, &out.Location, &out.Severity, &out.Status, &out.OccurredAt, &out.ReportedBy, &out.EvidencePhotoURL, &out.CreatedAt, &out.UpdatedAt)
 
+	if isInvalidUUID(err) || isForeignKeyViolation(err) {
+		return domain.SafetyReport{}, ErrInvalidReference
+	}
 	return out, err
 }
 
@@ -102,7 +105,7 @@ func (r *PostgresReportRepository) GetByID(ctx context.Context, id string) (doma
 		WHERE id = $1::uuid
 	`, id).Scan(&item.ID, &item.ReportCode, &item.Type, &item.Title, &item.Description, &item.Location, &item.Severity, &item.Status, &item.OccurredAt, &item.ReportedBy, &item.EvidencePhotoURL, &item.CreatedAt, &item.UpdatedAt)
 
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
 		return domain.SafetyReport{}, ErrReportNotFound
 	}
 	return item, err
@@ -117,7 +120,7 @@ func (r *PostgresReportRepository) UpdateStatus(ctx context.Context, id string, 
 		RETURNING id::text, report_code, type, title, description, location, severity, status, occurred_at, reported_by::text, evidence_photo_url, created_at, updated_at
 	`, id, string(status)).Scan(&item.ID, &item.ReportCode, &item.Type, &item.Title, &item.Description, &item.Location, &item.Severity, &item.Status, &item.OccurredAt, &item.ReportedBy, &item.EvidencePhotoURL, &item.CreatedAt, &item.UpdatedAt)
 
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
 		return domain.SafetyReport{}, ErrReportNotFound
 	}
 	return item, err

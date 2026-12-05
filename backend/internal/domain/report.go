@@ -91,6 +91,9 @@ func (in *CreateReportInput) Validate() error {
 	if strings.TrimSpace(in.ReportedBy) == "" {
 		return errors.New("reported_by wajib diisi")
 	}
+	if err := ValidatePhotoURL(in.EvidencePhotoURL); err != nil {
+		return err
+	}
 
 	return nil
 }

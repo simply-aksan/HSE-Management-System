@@ -136,6 +136,9 @@ func (r *PostgresPermitRepository) Create(ctx context.Context, input domain.Crea
 		RETURNING id::text, permit_code, title, category, location, risk_level, status, valid_from, valid_until, requested_by::text, approved_by::text, safety_precautions, created_at, updated_at
 	`, code, strings.TrimSpace(input.Title), string(input.Category), strings.TrimSpace(input.Location), string(input.RiskLevel), input.ValidFrom.UTC(), input.ValidUntil.UTC(), input.RequestedBy, strings.TrimSpace(input.SafetyPrecautions)).
 		Scan(&p.ID, &p.PermitCode, &p.Title, &p.Category, &p.Location, &p.RiskLevel, &p.Status, &p.ValidFrom, &p.ValidUntil, &p.RequestedBy, &p.ApprovedBy, &p.SafetyPrecautions, &p.CreatedAt, &p.UpdatedAt)
+	if isInvalidUUID(err) || isForeignKeyViolation(err) {
+		return domain.WorkPermit{}, ErrInvalidReference
+	}
 	return p, err
 }
 
@@ -190,8 +193,11 @@ func (r *PostgresPermitRepository) UpdateStatus(ctx context.Context, id string, 
 	`, id, string(status), approvedBy).
 		Scan(&p.ID, &p.PermitCode, &p.Title, &p.Category, &p.Location, &p.RiskLevel, &p.Status, &p.ValidFrom, &p.ValidUntil, &p.RequestedBy, &p.ApprovedBy, &p.SafetyPrecautions, &p.CreatedAt, &p.UpdatedAt)
 
-	if errors.Is(err, pgx.ErrNoRows) {
+	if errors.Is(err, pgx.ErrNoRows) || isInvalidUUID(err) {
 		return domain.WorkPermit{}, ErrPermitNotFound
+	}
+	if isInvalidUUID(err) || isForeignKeyViolation(err) {
+		return domain.WorkPermit{}, ErrInvalidReference
 	}
 	return p, err
 }

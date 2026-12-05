@@ -99,6 +99,9 @@ func (in *CreateCorrectiveActionInput) Validate() error {
 	if _, err := time.Parse("2006-01-02", in.DueDate); err != nil {
 		return errors.New("due_date harus berformat YYYY-MM-DD")
 	}
+	if err := ValidatePhotoURL(in.EvidencePhotoURL); err != nil {
+		return err
+	}
 
 	return nil
 }
