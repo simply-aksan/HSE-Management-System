@@ -29,6 +29,7 @@ export interface User {
   email: string;
   role: UserRole | string;
   department: string;
+  email_verified?: boolean;
   created_at: string;
 }
 
@@ -106,6 +107,7 @@ export interface SafetyReport {
   status: ReportStatus;
   occurred_at: string;
   reported_by: string;
+  evidence_photo_url?: string;
   created_at: string;
   updated_at: string;
 }
@@ -117,6 +119,7 @@ export interface CreateReportInput {
   location: string;
   severity: Severity;
   reported_by: string;
+  evidence_photo_url?: string;
 }
 
 export interface InspectionItem {
@@ -169,6 +172,7 @@ export interface CorrectiveAction {
   due_date: string;
   completed_at?: string;
   verification_notes: string;
+  evidence_photo_url?: string;
   created_at: string;
   updated_at: string;
 }
@@ -182,6 +186,7 @@ export interface CreateActionInput {
   assigned_to: string;
   priority: ActionPriority;
   due_date: string;
+  evidence_photo_url?: string;
 }
 
 export interface DashboardSummary {
@@ -210,4 +215,5 @@ export interface HealthStatus {
   status: string;
   service: string;
   storage: string;
+  smtp_configured?: boolean;
 }

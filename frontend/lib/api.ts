@@ -23,21 +23,66 @@ import type {
   WorkPermit,
 } from "./types";
 
-const API_BASE =
+export const API_BASE =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:8080";
 
+const TOKEN_KEY = "safetix_jwt_token";
+
+export function getAuthToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthToken(token: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(TOKEN_KEY, token);
+  } catch {
+    // Ignore storage error
+  }
+}
+
+export function clearAuthToken(): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Ignore storage error
+  }
+  invalidateCache("users", "dashboard", "reports:", "inspections:", "actions:", "permits:", "activity");
+}
+
+export function resolveAssetURL(path?: string): string {
+  if (!path) return "";
+  if (path.startsWith("http://") || path.startsWith("https://")) return path;
+  return `${API_BASE}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getAuthToken();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...((init?.headers as Record<string, string>) ?? {}),
+  };
+  if (token && !headers.Authorization) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
+    headers,
     cache: "no-store",
   });
 
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.status === 401 && !path.startsWith("/api/auth/login")) {
+      clearAuthToken();
+    }
     throw new Error(body?.error || `Request gagal (${res.status})`);
   }
   return body as T;
@@ -70,6 +115,111 @@ export function permitCacheKey(filters?: {
   return `permits:${filters?.status ?? ""}:${filters?.category ?? ""}`;
 }
 
+// --- Auth Endpoints ---
+export async function loginApi(
+  email: string,
+  password: string
+): Promise<{ token: string; user: User }> {
+  return request<{ token: string; user: User }>("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export async function registerApi(input: {
+  name: string;
+  email: string;
+  password: string;
+  department: string;
+}): Promise<{ data: User; delivery_mode: string; message: string }> {
+  return request<{ data: User; delivery_mode: string; message: string }>(
+    "/api/auth/register",
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    }
+  );
+}
+
+export async function verifyEmailApi(
+  token: string
+): Promise<{ message: string }> {
+  return request<{ message: string }>("/api/auth/verify-email", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
+}
+
+export async function resendVerificationApi(
+  email: string
+): Promise<{ message: string }> {
+  return request<{ message: string }>("/api/auth/resend-verification", {
+    method: "POST",
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function forgotPasswordApi(
+  email: string
+): Promise<{ delivery_mode: string; message: string }> {
+  return request<{ delivery_mode: string; message: string }>(
+    "/api/auth/forgot-password",
+    {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }
+  );
+}
+
+export async function resetPasswordApi(
+  token: string,
+  newPassword: string
+): Promise<{ message: string }> {
+  return request<{ message: string }>("/api/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify({ token, new_password: newPassword }),
+  });
+}
+
+export async function changePasswordApi(
+  currentPassword: string,
+  newPassword: string
+): Promise<{ message: string }> {
+  return request<{ message: string }>("/api/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+    }),
+  });
+}
+
+export async function getMeApi(): Promise<{
+  user: User;
+  smtp_configured: boolean;
+}> {
+  return request<{ user: User; smtp_configured: boolean }>("/api/auth/me");
+}
+
+// --- Upload Foto Bukti Lapangan ---
+export async function uploadEvidencePhoto(file: File): Promise<string> {
+  const token = getAuthToken();
+  const form = new FormData();
+  form.append("file", file);
+
+  const res = await fetch(`${API_BASE}/api/uploads`, {
+    method: "POST",
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    body: form,
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(body?.error || `Gagal mengunggah foto (${res.status})`);
+  }
+  return body.data.url as string;
+}
+
+// --- Core HSE Endpoints ---
 export async function getHealth(): Promise<HealthStatus> {
   return request<HealthStatus>("/health");
 }
@@ -198,7 +348,7 @@ export async function createReport(
     method: "POST",
     body: JSON.stringify(input),
   });
-  invalidateCache("reports:", "dashboard");
+  invalidateCache("reports:", "dashboard", "activity");
   return res.data;
 }
 
@@ -220,7 +370,7 @@ export async function updateReportStatus(
       existing.map((r) => (r.id === id ? res.data : r))
     );
   }
-  invalidateCache("dashboard");
+  invalidateCache("dashboard", "activity");
   return res.data;
 }
 
@@ -246,7 +396,7 @@ export async function createInspection(
     method: "POST",
     body: JSON.stringify(input),
   });
-  invalidateCache("inspections:", "dashboard");
+  invalidateCache("inspections:", "dashboard", "activity");
   return res.data;
 }
 
@@ -274,14 +424,15 @@ export async function createAction(
     method: "POST",
     body: JSON.stringify(input),
   });
-  invalidateCache("actions:", "dashboard");
+  invalidateCache("actions:", "dashboard", "activity");
   return res.data;
 }
 
 export async function updateActionStatus(
   id: string,
   status: ActionStatus,
-  verificationNotes: string
+  verificationNotes: string,
+  evidencePhotoURL?: string
 ): Promise<CorrectiveAction> {
   const res = await request<{ data: CorrectiveAction }>(
     `/api/actions/${id}/status`,
@@ -290,6 +441,7 @@ export async function updateActionStatus(
       body: JSON.stringify({
         status,
         verification_notes: verificationNotes,
+        ...(evidencePhotoURL ? { evidence_photo_url: evidencePhotoURL } : {}),
       }),
     }
   );
@@ -300,12 +452,12 @@ export async function updateActionStatus(
       existing.map((a) => (a.id === id ? res.data : a))
     );
   }
-  invalidateCache("dashboard");
+  invalidateCache("dashboard", "activity");
   return res.data;
 }
 
-// Memuat data inti di background setelah aplikasi terbuka agar pindah tab langsung instan
 export function prefetchCoreHSEData(): void {
+  if (!getAuthToken()) return;
   void Promise.allSettled([
     listUsers(),
     getDashboardSummary(),
