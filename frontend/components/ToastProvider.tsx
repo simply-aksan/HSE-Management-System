@@ -60,10 +60,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => {
           const border =
             t.variant === "error"
-              ? "border-rose-200 bg-white"
+              ? "border-rose-300 bg-card"
               : t.variant === "info"
-              ? "border-slate-200 bg-white"
-              : "border-emerald-200 bg-white";
+              ? "border-line-strong bg-card"
+              : "border-emerald-300 bg-card";
 
           return (
             <div

@@ -23,9 +23,9 @@ export function MiniBarSparkline({
         if (variant === "emerald") {
           color = isLast || idx % 2 === 0 ? "bg-emerald-500" : "bg-emerald-500/45";
         } else if (variant === "coral") {
-          color = idx === 0 || isLast ? "bg-rose-500" : "bg-slate-200";
+          color = idx === 0 || isLast ? "bg-rose-500" : "bg-[#cfd9d2]";
         } else {
-          color = isLast ? "bg-emerald-500" : idx === 1 ? "bg-emerald-400/70" : "bg-slate-200";
+          color = isLast ? "bg-emerald-500" : idx === 1 ? "bg-emerald-400/80" : "bg-[#cfd9d2]";
         }
         return (
           <span
@@ -133,14 +133,14 @@ export function WeeklySafetyIndexChart({
         {[100, 80, 60, 40, 20].map((tick) => (
           <div
             key={tick}
-            className="flex items-center gap-3 text-[10px] font-mono text-slate-400"
+            className="flex items-center gap-3 text-[10px] font-mono text-slate-500"
           >
             <span className="w-6 text-right tabular-nums">{tick}</span>
             <div
               className={`flex-1 ${
                 tick === 80
-                  ? "border-t border-dashed border-slate-400/70"
-                  : "border-t border-slate-100"
+                  ? "border-t border-dashed border-slate-500/70"
+                  : "border-t border-line/65"
               }`}
             />
           </div>
@@ -173,10 +173,10 @@ export function WeeklySafetyIndexChart({
                       : bucket.isRecent
                       ? isMain
                         ? "bg-emerald-500"
-                        : "bg-emerald-400/75"
+                        : "bg-emerald-400/80"
                       : isMain
-                      ? "bg-slate-400/60"
-                      : "bg-slate-200";
+                      ? "bg-slate-400/75"
+                      : "bg-[#cfd9d2]";
 
                   return (
                     <span
@@ -401,7 +401,7 @@ export function SiteRiskRadarCard({
 
   return (
     <div
-      className="relative rounded-2xl bg-[#0B1910] text-white p-5 sm:p-6 overflow-hidden flex flex-col justify-between min-h-[300px]"
+      className="relative rounded-2xl border border-[#1d3827] bg-[#0B1910] text-white p-5 sm:p-6 overflow-hidden flex flex-col justify-between min-h-[300px] shadow-sm"
       style={{
         backgroundImage:
           "radial-gradient(320px circle at 85% 90%, rgba(34, 197, 94, 0.18), transparent 65%)",

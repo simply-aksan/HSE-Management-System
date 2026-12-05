@@ -90,7 +90,7 @@ export default function ResetPasswordPage() {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Minimal 8 karakter"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
             />
           </div>
 
@@ -103,7 +103,7 @@ export default function ResetPasswordPage() {
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
               placeholder="Ketik ulang password baru"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
             />
           </div>
 

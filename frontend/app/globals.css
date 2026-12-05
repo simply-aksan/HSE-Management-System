@@ -1,13 +1,23 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f6f7f9;
+  --background: #e3eae5;
   --foreground: #0f172a;
+  --surface-canvas: #e3eae5;
+  --surface-card: #f7faf8;
+  --surface-recessed: #d8e1db;
+  --border-card: #becbc2;
+  --border-strong: #a7b8ad;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-canvas: var(--surface-canvas);
+  --color-card: var(--surface-card);
+  --color-recessed: var(--surface-recessed);
+  --color-line: var(--border-card);
+  --color-line-strong: var(--border-strong);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }

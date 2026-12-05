@@ -327,7 +327,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="flex-1 lg:pl-64 lg:py-2.5 lg:pr-2.5 flex flex-col">
-        <div className="flex-1 bg-[#F7F9F8] lg:rounded-[26px] shadow-2xl shadow-black/40 border border-white/70">
+        <div className="flex-1 bg-canvas lg:rounded-[26px] shadow-2xl shadow-black/45 border border-[#c6d3ca]">
           <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-7">
             {children}
           </div>

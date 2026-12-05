@@ -40,9 +40,9 @@ export function SlideOverDrawer({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`animate-drawer-in relative w-full ${widthClass} h-full bg-white border-l border-slate-200 shadow-2xl flex flex-col`}
+        className={`animate-drawer-in relative w-full ${widthClass} h-full bg-card border-l border-line shadow-2xl flex flex-col`}
       >
-        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-slate-100 shrink-0">
+        <div className="flex items-start justify-between gap-4 px-6 py-5 border-b border-line/80 bg-[#edf2ef] shrink-0">
           <div className="min-w-0 space-y-1">
             {(subtitle || badge) && (
               <div className="flex flex-wrap items-center gap-2">

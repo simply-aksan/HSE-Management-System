@@ -286,7 +286,7 @@ export default function PermitsPage() {
               type="button"
               onClick={handleExportCSV}
               disabled={permits.length === 0}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 active:scale-[0.98] disabled:opacity-40 transition"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card px-3.5 py-2 text-xs font-medium text-slate-700 shadow-[0_1px_2px_rgba(11,25,16,0.05)] hover:border-line-strong hover:bg-white active:scale-[0.98] disabled:opacity-40 transition"
             >
               <DownloadSimple size={15} />
               <span>Export CSV</span>
@@ -346,7 +346,7 @@ export default function PermitsPage() {
       />
 
       {/* Status Filter Tabs */}
-      <div className="inline-flex flex-wrap rounded-xl border border-slate-200/80 bg-white p-1">
+      <div className="inline-flex flex-wrap rounded-xl border border-line bg-recessed p-1">
         {STATUS_TABS.map((tab) => {
           const active = statusFilter === tab.value;
           return (
@@ -377,12 +377,12 @@ export default function PermitsPage() {
           {[0, 1, 2].map((i) => (
             <div
               key={i}
-              className="h-28 rounded-2xl border border-slate-200 bg-white"
+              className="h-28 rounded-2xl border border-line bg-card"
             />
           ))}
         </div>
       ) : permits.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
+        <div className="rounded-2xl border border-dashed border-line-strong bg-card p-12 text-center">
           <FileLock size={32} className="mx-auto text-slate-400" />
           <p className="mt-3 text-sm font-semibold text-slate-900">
             Belum ada izin kerja pada filter ini
@@ -394,7 +394,7 @@ export default function PermitsPage() {
             <article
               key={ptw.id}
               onClick={() => setSelectedPermit(ptw)}
-              className="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 transition hover:border-emerald-600/40 hover:shadow-sm"
+              className="cursor-pointer rounded-2xl border border-line bg-card p-5 shadow-[0_1px_3px_rgba(11,25,16,0.06)] transition hover:border-emerald-700/50 hover:shadow-md"
             >
               <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                 <div className="space-y-2 min-w-0">
@@ -443,7 +443,7 @@ export default function PermitsPage() {
       >
         {selectedPermit && (
           <div className="space-y-6">
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 grid grid-cols-2 gap-3 text-xs">
+            <div className="rounded-xl border border-line bg-recessed/55 p-4 grid grid-cols-2 gap-3 text-xs">
               <div>
                 <span className="text-slate-500 block">Kategori</span>
                 <span className="font-medium text-slate-900">
@@ -490,18 +490,18 @@ export default function PermitsPage() {
               <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Persyaratan Pengamanan (Safety Precautions)
               </h3>
-              <p className="text-sm text-slate-700 leading-relaxed rounded-xl border border-slate-200 bg-white p-4">
+              <p className="text-sm text-slate-700 leading-relaxed rounded-xl border border-line bg-white p-4">
                 {selectedPermit.safety_precautions ||
                   "Tidak ada catatan pengamanan tambahan."}
               </p>
             </div>
 
-            <div className="pt-4 border-t border-slate-200 space-y-2.5">
+            <div className="pt-4 border-t border-line space-y-2.5">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Keputusan & Siklus Izin Kerja
               </p>
               {!canApprovePermit ? (
-                <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+                <p className="rounded-xl border border-line bg-recessed/55 p-3 text-xs text-slate-600">
                   Hanya <strong>HSE Officer</strong> atau <strong>Admin</strong>{" "}
                   yang memiliki otoritas menyetujui, menolak, atau menutup Izin
                   Kerja.
@@ -586,7 +586,7 @@ export default function PermitsPage() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Contoh: Pengelasan pipa chiller atap gedung"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
             />
           </div>
 
@@ -598,7 +598,7 @@ export default function PermitsPage() {
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as PermitCategory)}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               >
                 {Object.entries(PERMIT_CATEGORY_LABELS).map(([k, v]) => (
                   <option key={k} value={k}>
@@ -617,7 +617,7 @@ export default function PermitsPage() {
                 onChange={(e) =>
                   setRiskLevel(e.target.value as PermitRiskLevel)
                 }
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               >
                 <option value="medium">Medium Risk</option>
                 <option value="high">High Risk</option>
@@ -635,7 +635,7 @@ export default function PermitsPage() {
                 type="text"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               />
             </div>
 
@@ -646,7 +646,7 @@ export default function PermitsPage() {
               <select
                 value={effectiveRequestedBy}
                 onChange={(e) => setRequestedBy(e.target.value)}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               >
                 {users.map((u) => (
                   <option key={u.id} value={u.id}>
@@ -666,7 +666,7 @@ export default function PermitsPage() {
                 type="datetime-local"
                 value={validFrom}
                 onChange={(e) => setValidFrom(e.target.value)}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               />
             </div>
             <div className="flex flex-col gap-1.5">
@@ -677,7 +677,7 @@ export default function PermitsPage() {
                 type="datetime-local"
                 value={validUntil}
                 onChange={(e) => setValidUntil(e.target.value)}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               />
             </div>
           </div>
@@ -691,15 +691,15 @@ export default function PermitsPage() {
               value={safetyPrecautions}
               onChange={(e) => setSafetyPrecautions(e.target.value)}
               placeholder="Tuliskan checklist pengendalian risiko sebelum pekerjaan dimulai..."
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
             />
           </div>
 
-          <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
+          <div className="flex justify-end gap-2.5 pt-3 border-t border-line/70">
             <button
               type="button"
               onClick={() => setCreateOpen(false)}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-xl border border-line-strong bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-[#edf2ef]"
             >
               Batal
             </button>

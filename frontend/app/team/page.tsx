@@ -241,7 +241,7 @@ export default function TeamPage() {
       />
 
       {/* Filter Tabs */}
-      <div className="inline-flex flex-wrap rounded-xl border border-slate-200/80 bg-white p-1">
+      <div className="inline-flex flex-wrap rounded-xl border border-line bg-recessed p-1">
         {ROLE_TABS.map((tab) => {
           const active = roleFilter === tab.value;
           return (
@@ -269,20 +269,20 @@ export default function TeamPage() {
 
       {/* Member Table */}
       {loading ? (
-        <div className="h-64 rounded-2xl border border-slate-200 bg-white animate-pulse" />
+        <div className="h-64 rounded-2xl border border-line bg-card animate-pulse" />
       ) : filteredUsers.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
+        <div className="rounded-2xl border border-dashed border-line-strong bg-card p-12 text-center">
           <UsersThree size={32} className="mx-auto text-slate-400" />
           <p className="mt-3 text-sm font-semibold text-slate-900">
             Belum ada anggota pada peran ini
           </p>
         </div>
       ) : (
-        <div className="rounded-2xl border border-slate-200/80 bg-white overflow-hidden">
+        <div className="rounded-2xl border border-line bg-card overflow-hidden shadow-[0_1px_3px_rgba(11,25,16,0.06)]">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-100 text-[11px] font-medium text-slate-400">
+                <tr className="border-b border-line/80 bg-[#edf2ef] text-[11px] font-medium text-slate-600">
                   <th className="py-3.5 px-5 font-medium">Personel</th>
                   <th className="py-3.5 px-4 font-medium">Departemen</th>
                   <th className="py-3.5 px-4 font-medium">Peran K3</th>
@@ -291,7 +291,7 @@ export default function TeamPage() {
                   <th className="py-3.5 px-5 font-medium text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+              <tbody className="divide-y divide-line/60 text-xs">
                 {filteredUsers.map((u) => {
                   const initials = u.name
                     .split(" ")
@@ -309,7 +309,7 @@ export default function TeamPage() {
                       key={u.id}
                       onClick={() => isAdmin && openEditDrawer(u)}
                       className={`${
-                        isAdmin ? "cursor-pointer hover:bg-slate-50/80" : ""
+                        isAdmin ? "cursor-pointer hover:bg-[#edf2ef]" : ""
                       } transition-colors`}
                     >
                       <td className="py-3.5 px-5">
@@ -380,7 +380,7 @@ export default function TeamPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Contoh: Dewi Lestari"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
             />
           </div>
 
@@ -393,7 +393,7 @@ export default function TeamPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="dewi.hse@perusahaan.co.id"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
             />
           </div>
 
@@ -405,7 +405,7 @@ export default function TeamPage() {
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value as UserRole)}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               >
                 <option value="worker">Pekerja Lapangan</option>
                 <option value="supervisor">Supervisor</option>
@@ -423,16 +423,16 @@ export default function TeamPage() {
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
                 placeholder="HSE / Warehouse / Workshop"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-100">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-line/70">
             <button
               type="button"
               onClick={() => setCreateOpen(false)}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-xl border border-line-strong bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-[#edf2ef]"
             >
               Batal
             </button>
@@ -458,7 +458,7 @@ export default function TeamPage() {
       >
         {editingUser && (
           <form onSubmit={handleSaveEdit} className="space-y-5">
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 grid grid-cols-2 gap-3 text-xs">
+            <div className="rounded-xl border border-line bg-recessed/55 p-4 grid grid-cols-2 gap-3 text-xs">
               <div>
                 <span className="text-slate-500 block">Terdaftar Sejak</span>
                 <span className="font-mono text-slate-900">
@@ -480,7 +480,7 @@ export default function TeamPage() {
               <select
                 value={editRole}
                 onChange={(e) => setEditRole(e.target.value as UserRole)}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               >
                 <option value="worker">Pekerja Lapangan</option>
                 <option value="supervisor">Supervisor</option>
@@ -497,15 +497,15 @@ export default function TeamPage() {
                 type="text"
                 value={editDept}
                 onChange={(e) => setEditDept(e.target.value)}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               />
             </div>
 
-            <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
+            <div className="flex justify-end gap-2.5 pt-3 border-t border-line/70">
               <button
                 type="button"
                 onClick={() => setEditingUser(null)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="rounded-xl border border-line-strong bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-[#edf2ef]"
               >
                 Batal
               </button>

@@ -295,7 +295,7 @@ export default function InspectionsPage() {
               type="button"
               onClick={handleExportCSV}
               disabled={inspections.length === 0}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 active:scale-[0.98] disabled:opacity-40 transition"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card px-3.5 py-2 text-xs font-medium text-slate-700 shadow-[0_1px_2px_rgba(11,25,16,0.05)] hover:border-line-strong hover:bg-white active:scale-[0.98] disabled:opacity-40 transition"
             >
               <DownloadSimple size={15} />
               <span>Export CSV</span>
@@ -386,12 +386,12 @@ export default function InspectionsPage() {
           {[0, 1].map((i) => (
             <div
               key={i}
-              className="h-44 rounded-2xl border border-slate-200 bg-white"
+              className="h-44 rounded-2xl border border-line bg-card"
             />
           ))}
         </div>
       ) : inspections.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
+        <div className="rounded-2xl border border-dashed border-line-strong bg-card p-12 text-center">
           <ClipboardText size={32} className="mx-auto text-slate-400" />
           <p className="mt-3 text-sm font-semibold text-slate-900">
             Belum ada data inspeksi
@@ -413,7 +413,7 @@ export default function InspectionsPage() {
               <section
                 key={ins.id}
                 onClick={() => setSelectedInspection(ins)}
-                className="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-5 transition hover:border-emerald-600/40 hover:shadow-sm"
+                className="cursor-pointer rounded-2xl border border-line bg-card p-5 shadow-[0_1px_3px_rgba(11,25,16,0.06)] transition hover:border-emerald-700/50 hover:shadow-md"
               >
                 <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                   <div className="space-y-1.5 min-w-0">
@@ -455,7 +455,7 @@ export default function InspectionsPage() {
                       <div className="font-mono text-sm font-semibold tabular-nums text-slate-900">
                         {compliant}/{total} patuh ({pct}%)
                       </div>
-                      <div className="mt-1 h-1.5 w-32 rounded-full bg-slate-100 overflow-hidden">
+                      <div className="mt-1 h-1.5 w-32 rounded-full bg-recessed overflow-hidden">
                         <div
                           className="h-full rounded-full bg-emerald-600"
                           style={{ width: `${pct}%` }}
@@ -466,7 +466,7 @@ export default function InspectionsPage() {
                     {ins.overall_result !== "pass" && canCreateInspection && (
                       <Link
                         href={`/actions?new=1&source_type=inspection&source_id=${ins.id}`}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 active:scale-[0.98]"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-line-strong bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-[#edf2ef] active:scale-[0.98]"
                       >
                         <Wrench size={14} />
                         <span>Buat CAPA</span>
@@ -501,7 +501,7 @@ export default function InspectionsPage() {
       >
         {selectedInspection && (
           <div className="space-y-6">
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 grid grid-cols-2 gap-3 text-xs">
+            <div className="rounded-xl border border-line bg-recessed/55 p-4 grid grid-cols-2 gap-3 text-xs">
               <div>
                 <span className="text-slate-500 block">Lokasi</span>
                 <span className="font-medium text-slate-900">
@@ -530,7 +530,7 @@ export default function InspectionsPage() {
               <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Detail Checklist ({selectedInspection.items.length} Item)
               </h3>
-              <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 overflow-hidden">
+              <ul className="divide-y divide-line/60 rounded-xl border border-line overflow-hidden">
                 {selectedInspection.items.map((item) => (
                   <li
                     key={item.id}
@@ -564,7 +564,7 @@ export default function InspectionsPage() {
               </ul>
             </div>
 
-            <div className="pt-4 border-t border-slate-200 space-y-3">
+            <div className="pt-4 border-t border-line space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <GitBranch size={16} className="text-emerald-700" />
@@ -583,16 +583,16 @@ export default function InspectionsPage() {
 
               {(actionsByInspection[selectedInspection.id] ?? []).length ===
               0 ? (
-                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-5 text-center text-xs text-slate-500">
+                <div className="rounded-xl border border-dashed border-line-strong bg-recessed/45 p-5 text-center text-xs text-slate-500">
                   Belum ada Corrective Action yang terhubung ke inspeksi ini.
                 </div>
               ) : (
-                <div className="relative pl-4 border-l-2 border-emerald-200 space-y-3">
+                <div className="relative pl-4 border-l-2 border-emerald-300 space-y-3">
                   {(actionsByInspection[selectedInspection.id] ?? []).map(
                     (act) => (
                       <div
                         key={act.id}
-                        className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-1.5"
+                        className="rounded-xl border border-line bg-white p-3.5 space-y-1.5 shadow-[0_1px_2px_rgba(11,25,16,0.04)]"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-mono text-xs font-semibold text-slate-500">
@@ -656,7 +656,7 @@ export default function InspectionsPage() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Contoh: Inspeksi Mingguan APAR & Kelistrikan"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               />
             </div>
 
@@ -669,7 +669,7 @@ export default function InspectionsPage() {
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="Contoh: Workshop Utama"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               />
             </div>
 
@@ -682,7 +682,7 @@ export default function InspectionsPage() {
                 onChange={(e) =>
                   setCategory(e.target.value as InspectionCategory)
                 }
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               >
                 {Object.entries(CATEGORY_LABELS).map(([val, label]) => (
                   <option key={val} value={val}>
@@ -699,7 +699,7 @@ export default function InspectionsPage() {
               <select
                 value={effectiveInspectorId}
                 onChange={(e) => setInspectorId(e.target.value)}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               >
                 {users.map((u) => (
                   <option key={u.id} value={u.id}>
@@ -729,7 +729,7 @@ export default function InspectionsPage() {
               {items.map((row, idx) => (
                 <div
                   key={idx}
-                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2"
+                  className="rounded-xl border border-line bg-recessed/55 p-3 space-y-2"
                 >
                   <div className="flex flex-col sm:flex-row gap-2">
                     <input
@@ -739,7 +739,7 @@ export default function InspectionsPage() {
                         updateItemRow(idx, { item_name: e.target.value })
                       }
                       placeholder="Nama titik periksa..."
-                      className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm focus:border-emerald-600 focus:outline-none"
+                      className="flex-1 rounded-lg border border-line-strong bg-white px-3 py-1.5 text-sm focus:border-emerald-600 focus:outline-none"
                     />
                     <div className="flex items-center gap-2">
                       <button
@@ -776,18 +776,18 @@ export default function InspectionsPage() {
                       updateItemRow(idx, { notes: e.target.value })
                     }
                     placeholder="Catatan temuan (opsional)..."
-                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:border-emerald-600 focus:outline-none"
+                    className="w-full rounded-lg border border-line-strong bg-white px-3 py-1.5 text-xs text-slate-700 focus:border-emerald-600 focus:outline-none"
                   />
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
+          <div className="flex justify-end gap-2.5 pt-3 border-t border-line/70">
             <button
               type="button"
               onClick={() => setCreateOpen(false)}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-xl border border-line-strong bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-[#edf2ef]"
             >
               Batal
             </button>

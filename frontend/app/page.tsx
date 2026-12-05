@@ -142,7 +142,7 @@ export default function DashboardPage() {
             type="button"
             onClick={() => window.print()}
             title="Cetak ringkasan dashboard"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 active:scale-[0.96] transition"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-card text-slate-700 shadow-[0_1px_2px_rgba(11,25,16,0.05)] hover:border-line-strong hover:bg-white active:scale-[0.96] transition"
           >
             <Printer size={16} />
           </button>
@@ -181,13 +181,13 @@ export default function DashboardPage() {
             {[0, 1, 2].map((i) => (
               <div
                 key={i}
-                className="h-32 rounded-2xl bg-white border border-slate-200/80"
+                className="h-32 rounded-2xl bg-card border border-line"
               />
             ))}
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="lg:col-span-8 h-72 rounded-2xl bg-white border border-slate-200/80" />
-            <div className="lg:col-span-4 h-72 rounded-2xl bg-[#DCE7DC]" />
+            <div className="lg:col-span-8 h-72 rounded-2xl bg-card border border-line" />
+            <div className="lg:col-span-4 h-72 rounded-2xl bg-[#cbdccb] border border-[#a8c0a9]" />
           </div>
         </div>
       ) : (
@@ -197,7 +197,7 @@ export default function DashboardPage() {
             <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {/* Card 1: Dark Forest Hero Metric */}
               <div
-                className="rounded-2xl bg-[#0B1A11] text-white p-5 flex items-center justify-between gap-4 shadow-sm"
+                className="rounded-2xl border border-[#1d3827] bg-[#0B1A11] text-white p-5 flex items-center justify-between gap-4 shadow-sm"
                 style={{
                   backgroundImage:
                     "radial-gradient(220px circle at 100% 100%, rgba(34, 197, 94, 0.16), transparent 70%)",
@@ -225,7 +225,7 @@ export default function DashboardPage() {
               </div>
 
               {/* Card 2: Open Safety Reports */}
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 flex items-center justify-between gap-4">
+              <div className="rounded-2xl border border-line bg-card p-5 flex items-center justify-between gap-4 shadow-[0_1px_3px_rgba(11,25,16,0.06)]">
                 <div className="space-y-1.5 min-w-0">
                   <p className="text-xs text-slate-500">Laporan Keselamatan</p>
                   <div className="flex items-baseline gap-1.5">
@@ -249,7 +249,7 @@ export default function DashboardPage() {
               </div>
 
               {/* Card 3: CAPA Completion */}
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 flex items-center justify-between gap-4">
+              <div className="rounded-2xl border border-line bg-card p-5 flex items-center justify-between gap-4 shadow-[0_1px_3px_rgba(11,25,16,0.06)]">
                 <div className="space-y-1.5 min-w-0">
                   <p className="text-xs text-slate-500">
                     Penyelesaian CAPA
@@ -277,7 +277,7 @@ export default function DashboardPage() {
 
             {/* Row 2: 8/4 Split (Weekly Safety Index + Sage Summary Card) */}
             <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-              <div className="lg:col-span-8 rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6">
+              <div className="lg:col-span-8 rounded-2xl border border-line bg-card p-5 sm:p-6 shadow-[0_1px_3px_rgba(11,25,16,0.06)]">
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="text-base font-semibold text-slate-900">
                     Safety Compliance Index
@@ -304,17 +304,17 @@ export default function DashboardPage() {
               </div>
 
               {/* Sage Green Summary Card matching reference */}
-              <div className="lg:col-span-4 rounded-2xl bg-[#DCE8DC] p-6 flex flex-col justify-between gap-6">
+              <div className="lg:col-span-4 rounded-2xl border border-[#a8c0a9] bg-[#cbdccb] p-6 flex flex-col justify-between gap-6 shadow-[0_1px_3px_rgba(11,25,16,0.06)]">
                 <div>
                   <div className="flex items-baseline gap-2">
                     <span className="font-mono text-4xl font-semibold tracking-tight tabular-nums text-[#0F1F14]">
                       {totalVerifiedOps}
                     </span>
-                    <span className="text-sm font-medium uppercase tracking-wide text-[#3F5946]">
+                    <span className="text-sm font-medium uppercase tracking-wide text-[#334d3a]">
                       Aksi K3
                     </span>
                   </div>
-                  <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-emerald-800">
+                  <p className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-emerald-900">
                     <ArrowUpRight size={14} weight="bold" />
                     <span>Terverifikasi tuntas di seluruh area</span>
                   </p>
@@ -322,28 +322,28 @@ export default function DashboardPage() {
 
                 <div className="space-y-4">
                   <div className="flex items-center gap-3.5">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#C6D9C6] text-[#173320]">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#9db99f] bg-[#b6ccb7] text-[#142e1c]">
                       <ShieldCheck size={19} weight="regular" />
                     </div>
                     <div className="min-w-0">
                       <div className="text-sm font-medium text-[#112216]">
                         Deteksi Preventif
                       </div>
-                      <div className="font-mono text-xs text-[#45614D] tabular-nums">
+                      <div className="font-mono text-xs text-[#3a5442] tabular-nums">
                         {preventiveCount} HAZARD & NEAR-MISS
                       </div>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-3.5">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#C6D9C6] text-[#173320]">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#9db99f] bg-[#b6ccb7] text-[#142e1c]">
                       <Wrench size={19} weight="regular" />
                     </div>
                     <div className="min-w-0">
                       <div className="text-sm font-medium text-[#112216]">
                         Tindakan Korektif
                       </div>
-                      <div className="font-mono text-xs text-[#45614D] tabular-nums">
+                      <div className="font-mono text-xs text-[#3a5442] tabular-nums">
                         {correctiveClosedCount} CAPA SELESAI
                       </div>
                     </div>
@@ -355,7 +355,7 @@ export default function DashboardPage() {
             {/* Row 3: 7/5 Split (Area Safety Table with Sparklines + Dark Site Risk Radar) */}
             <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
               {/* Left 7 cols: Performance by Area Table */}
-              <div className="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 flex flex-col justify-between">
+              <div className="lg:col-span-7 rounded-2xl border border-line bg-card p-5 sm:p-6 flex flex-col justify-between shadow-[0_1px_3px_rgba(11,25,16,0.06)]">
                 <div className="flex items-center justify-between gap-3 mb-4">
                   <h2 className="text-base font-semibold text-slate-900">
                     Safety Performance by Area
@@ -378,7 +378,7 @@ export default function DashboardPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-slate-100 text-[11px] font-medium text-slate-400">
+                      <tr className="border-b border-line/70 text-[11px] font-medium text-slate-500">
                         <th className="pb-2.5 pr-3 font-medium">Area</th>
                         <th className="pb-2.5 px-2 font-medium">Temuan</th>
                         <th className="pb-2.5 px-2 font-medium">Patuh</th>
@@ -389,12 +389,12 @@ export default function DashboardPage() {
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 text-xs">
+                    <tbody className="divide-y divide-line/60 text-xs">
                       {visibleAreaStats.map((row) => (
                         <tr
                           key={row.area}
                           onClick={() => setRadarArea(row.area)}
-                          className="cursor-pointer hover:bg-slate-50/90 transition-colors"
+                          className="cursor-pointer hover:bg-[#edf2ef] transition-colors"
                         >
                           <td className="py-3 pr-3">
                             <div className="flex items-center gap-2.5">
@@ -445,7 +445,7 @@ export default function DashboardPage() {
                   </table>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-slate-100 flex justify-end text-xs">
+                <div className="mt-4 pt-3 border-t border-line/70 flex justify-end text-xs">
                   <Link
                     href="/reports"
                     className="font-medium text-emerald-700 hover:text-emerald-800"

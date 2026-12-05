@@ -233,9 +233,9 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         role="dialog"
         aria-modal="true"
         aria-label="Pencarian Cepat Safetix HSE"
-        className="relative w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-toast-in"
+        className="relative w-full max-w-xl rounded-2xl border border-line bg-card shadow-2xl overflow-hidden animate-toast-in"
       >
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-100">
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-line/80 bg-[#edf2ef]">
           <MagnifyingGlass size={18} className="text-slate-400 shrink-0" />
           <input
             type="text"

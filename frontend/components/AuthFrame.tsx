@@ -30,7 +30,7 @@ export function AuthFrame({
           </span>
         </Link>
 
-        <div className="rounded-3xl bg-white p-6 sm:p-8 shadow-2xl shadow-black/40 border border-white/80 space-y-6">
+        <div className="rounded-3xl bg-card p-6 sm:p-8 shadow-2xl shadow-black/50 border border-line space-y-6">
           <div>
             <h1 className="text-xl font-semibold tracking-tight text-slate-900">
               {title}

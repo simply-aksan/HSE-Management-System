@@ -49,7 +49,7 @@ export function PhotoUploadField({
     <div className="flex flex-col gap-1.5">
       <label className="text-xs font-medium text-slate-700">{label}</label>
       {value ? (
-        <div className="relative rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+        <div className="relative rounded-xl border border-line overflow-hidden bg-recessed/50">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={resolveAssetURL(value)}
@@ -70,7 +70,7 @@ export function PhotoUploadField({
           type="button"
           disabled={uploading}
           onClick={() => inputRef.current?.click()}
-          className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-5 text-xs text-slate-600 hover:border-emerald-600/50 hover:bg-emerald-50/30 transition disabled:opacity-50"
+          className="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong bg-recessed/45 px-4 py-5 text-xs text-slate-600 hover:border-emerald-700/60 hover:bg-emerald-50/40 transition disabled:opacity-50"
         >
           {uploading ? (
             <UploadSimple size={20} className="text-emerald-700 animate-bounce" />

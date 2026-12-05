@@ -368,7 +368,7 @@ export default function ActionsPage() {
               type="button"
               onClick={handleExportCSV}
               disabled={actions.length === 0}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 active:scale-[0.98] disabled:opacity-40 transition"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-card px-3.5 py-2 text-xs font-medium text-slate-700 shadow-[0_1px_2px_rgba(11,25,16,0.05)] hover:border-line-strong hover:bg-white active:scale-[0.98] disabled:opacity-40 transition"
             >
               <DownloadSimple size={15} />
               <span>Export CSV</span>
@@ -434,7 +434,7 @@ export default function ActionsPage() {
 
       {/* Controls: View Toggle + Filters */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="inline-flex rounded-xl border border-slate-200/80 bg-white p-1 self-start">
+        <div className="inline-flex rounded-xl border border-line bg-recessed p-1 self-start">
           <button
             type="button"
             onClick={() => setViewMode("kanban")}
@@ -508,12 +508,12 @@ export default function ActionsPage() {
           {[0, 1, 2, 3].map((i) => (
             <div
               key={i}
-              className="h-64 rounded-2xl border border-slate-200 bg-white"
+              className="h-64 rounded-2xl border border-line bg-recessed"
             />
           ))}
         </div>
       ) : actions.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
+        <div className="rounded-2xl border border-dashed border-line-strong bg-card p-12 text-center">
           <Wrench size={32} className="mx-auto text-slate-400" />
           <p className="mt-3 text-sm font-semibold text-slate-900">
             Tidak ada corrective action ditemukan
@@ -530,7 +530,7 @@ export default function ActionsPage() {
             return (
               <section
                 key={col.status}
-                className="rounded-2xl border border-slate-200/90 bg-slate-100/70 p-3.5 space-y-3"
+                className="rounded-2xl border border-line bg-recessed p-3.5 space-y-3"
               >
                 <div className="flex items-center justify-between px-1">
                   <div className="flex items-center gap-2">
@@ -539,13 +539,13 @@ export default function ActionsPage() {
                       {col.label}
                     </h2>
                   </div>
-                  <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200">
+                  <span className="rounded-full bg-card px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700 ring-1 ring-line">
                     {colItems.length}
                   </span>
                 </div>
 
                 {colItems.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-200 bg-white/60 px-3 py-6 text-center text-[11px] text-slate-400">
+                  <div className="rounded-xl border border-dashed border-line-strong bg-card/60 px-3 py-6 text-center text-[11px] text-slate-500">
                     Kosong
                   </div>
                 ) : (
@@ -560,7 +560,7 @@ export default function ActionsPage() {
                           key={act.id}
                           type="button"
                           onClick={() => openUpdateDrawer(act)}
-                          className="w-full text-left rounded-xl border border-slate-200 bg-white p-3.5 space-y-2 hover:border-emerald-600/40 hover:shadow-sm active:scale-[0.99] transition"
+                          className="w-full text-left rounded-xl border border-line bg-card p-3.5 space-y-2 shadow-[0_1px_3px_rgba(11,25,16,0.06)] hover:border-emerald-700/50 hover:shadow-md active:scale-[0.99] transition"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-mono text-[11px] font-semibold text-slate-500">
@@ -571,7 +571,7 @@ export default function ActionsPage() {
                           <p className="text-sm font-medium text-slate-900 leading-snug">
                             {act.title}
                           </p>
-                          <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100">
+                          <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1.5 border-t border-line/60">
                             <span className="truncate">
                               {userMap[act.assigned_to] || act.assigned_to}
                             </span>
@@ -607,7 +607,7 @@ export default function ActionsPage() {
               <article
                 key={act.id}
                 onClick={() => openUpdateDrawer(act)}
-                className="cursor-pointer rounded-2xl border border-slate-200/90 bg-white p-5 transition hover:border-emerald-600/40 hover:shadow-sm"
+                className="cursor-pointer rounded-2xl border border-line bg-card p-5 shadow-[0_1px_3px_rgba(11,25,16,0.06)] transition hover:border-emerald-700/50 hover:shadow-md"
               >
                 <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
                   <div className="space-y-2 min-w-0">
@@ -691,7 +691,7 @@ export default function ActionsPage() {
                 onChange={(e) =>
                   setSourceType(e.target.value as ActionSourceType)
                 }
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               >
                 <option value="safety_report">Laporan Kejadian/Hazard</option>
                 <option value="inspection">Hasil Inspeksi</option>
@@ -707,7 +707,7 @@ export default function ActionsPage() {
                 onChange={(e) =>
                   setPriority(e.target.value as ActionPriority)
                 }
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               >
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
@@ -724,7 +724,7 @@ export default function ActionsPage() {
             <select
               value={effectiveSourceId}
               onChange={(e) => setSourceId(e.target.value)}
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
             >
               {sourceType === "safety_report"
                 ? reports.map((r) => (
@@ -749,7 +749,7 @@ export default function ActionsPage() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Contoh: Pasang pelindung kabel dan rambu peringatan"
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
             />
           </div>
 
@@ -761,7 +761,7 @@ export default function ActionsPage() {
               <select
                 value={effectiveAssignedTo}
                 onChange={(e) => setAssignedTo(e.target.value)}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               >
                 {users.map((u) => (
                   <option key={u.id} value={u.id}>
@@ -779,7 +779,7 @@ export default function ActionsPage() {
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               />
             </div>
           </div>
@@ -793,15 +793,15 @@ export default function ActionsPage() {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Langkah perbaikan teknis yang harus dilakukan..."
-              className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+              className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
             />
           </div>
 
-          <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
+          <div className="flex justify-end gap-2.5 pt-3 border-t border-line/70">
             <button
               type="button"
               onClick={() => setCreateOpen(false)}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-xl border border-line-strong bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-[#edf2ef]"
             >
               Batal
             </button>
@@ -833,7 +833,7 @@ export default function ActionsPage() {
       >
         {editingAction && (
           <div className="space-y-6">
-            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5 text-xs">
+            <div className="rounded-xl border border-line bg-recessed/55 p-4 space-y-2.5 text-xs">
               <div>
                 <span className="text-slate-500 block">Sumber Temuan</span>
                 <span className="font-medium text-slate-900">
@@ -854,7 +854,7 @@ export default function ActionsPage() {
                   </Link>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200/70">
+              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-line/70">
                 <div>
                   <span className="text-slate-500 block">PIC</span>
                   <span className="font-medium text-slate-900">
@@ -891,7 +891,7 @@ export default function ActionsPage() {
                   href={resolveAssetURL(editingAction.evidence_photo_url)}
                   target="_blank"
                   rel="noreferrer"
-                  className="block rounded-xl overflow-hidden border border-slate-200"
+                  className="block rounded-xl overflow-hidden border border-line"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -906,7 +906,7 @@ export default function ActionsPage() {
             {canCreateOrUpdate ? (
               <form
                 onSubmit={handleSaveStatus}
-                className="space-y-4 pt-4 border-t border-slate-200"
+                className="space-y-4 pt-4 border-t border-line"
               >
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-medium text-slate-700">
@@ -917,7 +917,7 @@ export default function ActionsPage() {
                     onChange={(e) =>
                       setNextStatus(e.target.value as ActionStatus)
                     }
-                    className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                    className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
                   >
                     <option value="open">Open</option>
                     <option value="in_progress">Dikerjakan</option>
@@ -947,7 +947,7 @@ export default function ActionsPage() {
                     value={verificationNotes}
                     onChange={(e) => setVerificationNotes(e.target.value)}
                     placeholder="Tuliskan hasil perbaikan atau catatan verifikasi HSE officer..."
-                    className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                    className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
                   />
                 </div>
 
@@ -955,7 +955,7 @@ export default function ActionsPage() {
                   <button
                     type="button"
                     onClick={() => setEditingAction(null)}
-                    className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    className="rounded-xl border border-line-strong bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-[#edf2ef]"
                   >
                     Batal
                   </button>
@@ -969,7 +969,7 @@ export default function ActionsPage() {
                 </div>
               </form>
             ) : (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
+              <div className="rounded-xl border border-line bg-recessed/55 p-3.5 text-xs text-slate-600">
                 Mode baca: hanya Supervisor, HSE Officer, atau Admin yang dapat
                 memperbarui progres CAPA.
               </div>

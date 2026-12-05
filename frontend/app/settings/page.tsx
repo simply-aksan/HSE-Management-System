@@ -135,7 +135,7 @@ export default function SettingsPage() {
         <div className="lg:col-span-5 space-y-5">
           <form
             onSubmit={handleSavePrefs}
-            className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-4"
+            className="rounded-2xl border border-line bg-card p-6 space-y-4 shadow-[0_1px_3px_rgba(11,25,16,0.06)]"
           >
             <div className="flex items-center gap-2">
               <SlidersHorizontal size={18} className="text-emerald-700" />
@@ -152,7 +152,7 @@ export default function SettingsPage() {
                 type="text"
                 value={workspaceName}
                 onChange={(e) => setWorkspaceName(e.target.value)}
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               />
             </div>
 
@@ -167,7 +167,7 @@ export default function SettingsPage() {
                   max={100}
                   value={targetCompliance}
                   onChange={(e) => setTargetCompliance(e.target.value)}
-                  className="rounded-xl border border-slate-200 px-3 py-2 font-mono text-sm focus:border-emerald-600 focus:outline-none"
+                  className="rounded-xl border border-line-strong bg-white px-3 py-2 font-mono text-sm focus:border-emerald-600 focus:outline-none"
                 />
               </div>
               <div className="flex flex-col gap-1.5">
@@ -180,7 +180,7 @@ export default function SettingsPage() {
                   max={30}
                   value={defaultCapaDays}
                   onChange={(e) => setDefaultCapaDays(e.target.value)}
-                  className="rounded-xl border border-slate-200 px-3 py-2 font-mono text-sm focus:border-emerald-600 focus:outline-none"
+                  className="rounded-xl border border-line-strong bg-white px-3 py-2 font-mono text-sm focus:border-emerald-600 focus:outline-none"
                 />
               </div>
             </div>
@@ -195,7 +195,7 @@ export default function SettingsPage() {
 
           <form
             onSubmit={handleChangePassword}
-            className="rounded-2xl border border-slate-200/80 bg-white p-6 space-y-4"
+            className="rounded-2xl border border-line bg-card p-6 space-y-4 shadow-[0_1px_3px_rgba(11,25,16,0.06)]"
           >
             <div className="flex items-center gap-2">
               <LockKey size={18} className="text-emerald-700" />
@@ -213,7 +213,7 @@ export default function SettingsPage() {
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 placeholder="••••••••"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               />
             </div>
 
@@ -226,7 +226,7 @@ export default function SettingsPage() {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Minimal 8 karakter"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
+                className="rounded-xl border border-line-strong bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               />
             </div>
 
@@ -238,7 +238,7 @@ export default function SettingsPage() {
               {changingPass ? "Menyimpan..." : "Perbarui Password"}
             </button>
 
-            <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
+            <div className="pt-2 border-t border-line/70 text-[11px] text-slate-500 flex items-center justify-between">
               <span>Layanan Email (SMTP)</span>
               <span className="font-mono font-medium text-slate-700">
                 {health?.smtp_configured ? "Aktif" : "Mode Lokal"}
@@ -247,15 +247,15 @@ export default function SettingsPage() {
           </form>
         </div>
 
-        <div className="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white overflow-hidden">
-          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+        <div className="lg:col-span-7 rounded-2xl border border-line bg-card overflow-hidden shadow-[0_1px_3px_rgba(11,25,16,0.06)]">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-line/80 bg-[#edf2ef]">
             <div className="flex items-center gap-2">
               <ClockCounterClockwise size={18} className="text-emerald-700" />
               <h2 className="text-base font-semibold text-slate-900">
                 Audit Aktivitas
               </h2>
             </div>
-            <span className="font-mono text-[11px] text-slate-400">
+            <span className="font-mono text-[11px] text-slate-600">
               {activity.length} terbaru
             </span>
           </div>
@@ -263,7 +263,7 @@ export default function SettingsPage() {
           {loading ? (
             <div className="p-6 space-y-3 animate-pulse">
               {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="h-12 rounded-xl bg-slate-100" />
+                <div key={i} className="h-12 rounded-xl bg-recessed" />
               ))}
             </div>
           ) : activity.length === 0 ? (
@@ -271,12 +271,12 @@ export default function SettingsPage() {
               Belum ada aktivitas terekam.
             </div>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-line/60">
               {activity.map((item) => (
                 <li key={item.id}>
                   <Link
                     href={`${ENTITY_ROUTES[item.entity_type]}?focus=${item.id.replace(/^(rpt|ins|act)-/, "")}`}
-                    className="px-6 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50/80 transition-colors"
+                    className="px-6 py-3.5 flex items-center justify-between gap-4 hover:bg-[#edf2ef] transition-colors"
                   >
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-2">

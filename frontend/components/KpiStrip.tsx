@@ -32,7 +32,7 @@ export function KpiStrip({
     <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
       {/* Card 1: Dark Forest Hero Metric */}
       <div
-        className="rounded-2xl bg-[#0B1A11] text-white p-5 flex items-center justify-between gap-4 shadow-sm"
+        className="rounded-2xl bg-[#0B1A11] text-white p-5 flex items-center justify-between gap-4 border border-[#1d3827] shadow-sm"
         style={{
           backgroundImage:
             "radial-gradient(220px circle at 100% 100%, rgba(34, 197, 94, 0.16), transparent 70%)",
@@ -71,7 +71,7 @@ export function KpiStrip({
         return (
           <div
             key={card.label}
-            className="rounded-2xl border border-slate-200/80 bg-white p-5 flex items-center justify-between gap-4"
+            className="rounded-2xl border border-line bg-card p-5 flex items-center justify-between gap-4 shadow-[0_1px_3px_rgba(11,25,16,0.06)]"
           >
             <div className="space-y-1.5 min-w-0">
               <p className="text-xs text-slate-500">{card.label}</p>

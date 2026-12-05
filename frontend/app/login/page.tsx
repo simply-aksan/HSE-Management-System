@@ -87,7 +87,7 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="nama@perusahaan.com"
-              className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
+              className="w-full rounded-xl border border-line-strong bg-white pl-9 pr-3 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
             />
           </div>
         </div>
@@ -114,7 +114,7 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
+              className="w-full rounded-xl border border-line-strong bg-white pl-9 pr-3 py-2.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none"
             />
           </div>
         </div>
@@ -129,8 +129,8 @@ export default function LoginPage() {
         </button>
       </form>
 
-      <details className="pt-3 border-t border-slate-100 group">
-        <summary className="cursor-pointer list-none text-center text-[11px] font-medium text-slate-400 hover:text-slate-600">
+      <details className="pt-3 border-t border-line/70 group">
+        <summary className="cursor-pointer list-none text-center text-[11px] font-medium text-slate-500 hover:text-slate-700">
           Akun uji coba peran
         </summary>
         <div className="grid grid-cols-2 gap-2 mt-2.5">
@@ -142,7 +142,7 @@ export default function LoginPage() {
                 setEmail(acc.email);
                 setPassword(acc.pass);
               }}
-              className="rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-2 text-left hover:border-emerald-600/40 hover:bg-emerald-50/40 transition"
+              className="rounded-xl border border-line bg-recessed/50 px-2.5 py-2 text-left hover:border-emerald-700/50 hover:bg-emerald-50/50 transition"
             >
               <div className="text-[11px] font-semibold text-slate-800">
                 {acc.label}
