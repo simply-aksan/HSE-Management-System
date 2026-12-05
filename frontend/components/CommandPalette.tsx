@@ -6,8 +6,11 @@ import {
   ArrowRight,
   ChartBar,
   ClipboardText,
+  FileLock,
+  GearSix,
   MagnifyingGlass,
   Plus,
+  UsersThree,
   Warning,
   Wrench,
   X,
@@ -17,11 +20,18 @@ import {
   inspectionCacheKey,
   listActions,
   listInspections,
+  listPermits,
   listReports,
+  permitCacheKey,
   reportCacheKey,
 } from "@/lib/api";
 import { getCached } from "@/lib/cache";
-import type { CorrectiveAction, Inspection, SafetyReport } from "@/lib/types";
+import type {
+  CorrectiveAction,
+  Inspection,
+  SafetyReport,
+  WorkPermit,
+} from "@/lib/types";
 
 interface CommandPaletteProps {
   open: boolean;
@@ -30,7 +40,7 @@ interface CommandPaletteProps {
 
 interface SearchItem {
   id: string;
-  group: "Aksi Cepat" | "Laporan" | "Inspeksi" | "CAPA";
+  group: "Aksi Cepat" | "Laporan" | "Inspeksi" | "CAPA" | "Izin Kerja";
   code?: string;
   title: string;
   subtitle: string;
@@ -66,6 +76,27 @@ const QUICK_ACTIONS: SearchItem[] = [
     subtitle: "Tugaskan perbaikan dari temuan",
     href: "/actions?new=1",
   },
+  {
+    id: "qa-new-permit",
+    group: "Aksi Cepat",
+    title: "Ajukan Izin Kerja Risiko Tinggi (PTW)",
+    subtitle: "Hot work, ketinggian, LOTO & ruang terbatas",
+    href: "/permits?new=1",
+  },
+  {
+    id: "qa-team",
+    group: "Aksi Cepat",
+    title: "Kelola Tim & Peran K3",
+    subtitle: "Daftar personel & beban tugas CAPA",
+    href: "/team",
+  },
+  {
+    id: "qa-settings",
+    group: "Aksi Cepat",
+    title: "Pengaturan & Log Audit Aktivitas",
+    subtitle: "Konfigurasi SLA & kesiapan migrasi Supabase",
+    href: "/settings",
+  },
 ];
 
 export function CommandPalette({ open, onClose }: CommandPaletteProps) {
@@ -80,16 +111,25 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const [actions, setActions] = useState<CorrectiveAction[]>(
     () => getCached<CorrectiveAction[]>(actionCacheKey()) ?? []
   );
+  const [permits, setPermits] = useState<WorkPermit[]>(
+    () => getCached<WorkPermit[]>(permitCacheKey()) ?? []
+  );
 
   useEffect(() => {
     if (!open) return;
     setQuery("");
     // Refresh silently so palette stays current
-    void Promise.all([listReports(), listInspections(), listActions()])
-      .then(([r, i, a]) => {
+    void Promise.all([
+      listReports(),
+      listInspections(),
+      listActions(),
+      listPermits(),
+    ])
+      .then(([r, i, a, p]) => {
         setReports(r);
         setInspections(i);
         setActions(a);
+        setPermits(p);
       })
       .catch(() => {});
   }, [open]);
@@ -131,9 +171,17 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         subtitle: `Prioritas ${act.priority} · Due ${act.due_date}`,
         href: `/actions?focus=${act.id}`,
       })),
+      ...permits.map((ptw) => ({
+        id: `ptw-${ptw.id}`,
+        group: "Izin Kerja" as const,
+        code: ptw.permit_code,
+        title: ptw.title,
+        subtitle: `${ptw.location} · ${ptw.status}`,
+        href: `/permits?focus=${ptw.id}`,
+      })),
     ];
 
-    if (!q) return all.slice(0, 10);
+    if (!q) return all.slice(0, 12);
     return all
       .filter(
         (it) =>
@@ -141,8 +189,8 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           it.subtitle.toLowerCase().includes(q) ||
           (it.code && it.code.toLowerCase().includes(q))
       )
-      .slice(0, 12);
-  }, [query, reports, inspections, actions]);
+      .slice(0, 14);
+  }, [query, reports, inspections, actions, permits]);
 
   if (!open) return null;
 
@@ -155,11 +203,17 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
     if (group === "Aksi Cepat") {
       if (id === "qa-dashboard")
         return <ChartBar size={16} className="text-emerald-700" />;
+      if (id === "qa-team")
+        return <UsersThree size={16} className="text-emerald-700" />;
+      if (id === "qa-settings")
+        return <GearSix size={16} className="text-emerald-700" />;
       return <Plus size={16} className="text-emerald-700" />;
     }
     if (group === "Laporan") return <Warning size={16} className="text-amber-600" />;
     if (group === "Inspeksi")
       return <ClipboardText size={16} className="text-slate-600" />;
+    if (group === "Izin Kerja")
+      return <FileLock size={16} className="text-emerald-700" />;
     return <Wrench size={16} className="text-slate-600" />;
   };
 

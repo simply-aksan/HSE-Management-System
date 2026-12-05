@@ -2,24 +2,40 @@ package repository
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"hse-backend/internal/domain"
 )
 
-// UserRepository menyediakan daftar user untuk dropdown pelapor, inspektur, dan PIC CAPA
+var (
+	ErrUserNotFound = errors.New("pengguna tidak ditemukan")
+	ErrEmailExists  = errors.New("email sudah terdaftar")
+)
+
+// UserRepository menyediakan daftar serta manajemen anggota tim K3
 type UserRepository interface {
 	List(ctx context.Context) ([]domain.User, error)
+	Create(ctx context.Context, input domain.CreateUserInput) (domain.User, error)
+	UpdateRole(ctx context.Context, id, role, department string) (domain.User, error)
 }
 
 type MemoryUserRepository struct {
-	users []domain.User
+	mu     sync.RWMutex
+	users  []domain.User
+	nextID int
 }
 
 func NewMemoryUserRepository() *MemoryUserRepository {
 	now := time.Now().UTC()
 	return &MemoryUserRepository{
+		nextID: 5,
 		users: []domain.User{
 			{ID: "11111111-1111-1111-1111-111111111101", Name: "Pak Hendra", Email: "hendra.admin@hse-demo.local", Role: "admin", Department: "Management", CreatedAt: now},
 			{ID: "11111111-1111-1111-1111-111111111102", Name: "Rudi Hartono", Email: "rudi.hse@hse-demo.local", Role: "hse_officer", Department: "HSE", CreatedAt: now},
@@ -30,10 +46,54 @@ func NewMemoryUserRepository() *MemoryUserRepository {
 }
 
 func (r *MemoryUserRepository) List(_ context.Context) ([]domain.User, error) {
-	return r.users, nil
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	out := make([]domain.User, len(r.users))
+	copy(out, r.users)
+	return out, nil
 }
 
-// PostgresUserRepository membaca daftar pengguna langsung dari tabel users di PostgreSQL
+func (r *MemoryUserRepository) Create(_ context.Context, input domain.CreateUserInput) (domain.User, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for _, u := range r.users {
+		if strings.EqualFold(u.Email, input.Email) {
+			return domain.User{}, ErrEmailExists
+		}
+	}
+
+	user := domain.User{
+		ID:         fmt.Sprintf("11111111-1111-1111-1111-%012d", r.nextID),
+		Name:       strings.TrimSpace(input.Name),
+		Email:      strings.TrimSpace(strings.ToLower(input.Email)),
+		Role:       input.Role,
+		Department: strings.TrimSpace(input.Department),
+		CreatedAt:  time.Now().UTC(),
+	}
+	r.nextID++
+	r.users = append(r.users, user)
+	return user, nil
+}
+
+func (r *MemoryUserRepository) UpdateRole(_ context.Context, id, role, department string) (domain.User, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	for i := range r.users {
+		if r.users[i].ID == id {
+			r.users[i].Role = role
+			if strings.TrimSpace(department) != "" {
+				r.users[i].Department = strings.TrimSpace(department)
+			}
+			return r.users[i], nil
+		}
+	}
+	return domain.User{}, ErrUserNotFound
+}
+
+// PostgresUserRepository mengelola tabel users di PostgreSQL
 type PostgresUserRepository struct {
 	pool *pgxpool.Pool
 }
@@ -62,4 +122,41 @@ func (r *PostgresUserRepository) List(ctx context.Context) ([]domain.User, error
 		users = append(users, u)
 	}
 	return users, rows.Err()
+}
+
+func (r *PostgresUserRepository) Create(ctx context.Context, input domain.CreateUserInput) (domain.User, error) {
+	var u domain.User
+	err := r.pool.QueryRow(ctx, `
+		INSERT INTO users (name, email, password_hash, role, department)
+		VALUES ($1, $2, 'demo-hash-not-for-prod', $3, $4)
+		RETURNING id::text, name, email, role, department, created_at
+	`, strings.TrimSpace(input.Name), strings.TrimSpace(strings.ToLower(input.Email)), input.Role, strings.TrimSpace(input.Department)).
+		Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.Department, &u.CreatedAt)
+
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return domain.User{}, ErrEmailExists
+		}
+		return domain.User{}, err
+	}
+	return u, nil
+}
+
+func (r *PostgresUserRepository) UpdateRole(ctx context.Context, id, role, department string) (domain.User, error) {
+	var u domain.User
+	err := r.pool.QueryRow(ctx, `
+		UPDATE users
+		SET role = $2::text,
+		    department = CASE WHEN $3::text <> '' THEN $3::text ELSE department END,
+		    updated_at = NOW()
+		WHERE id = $1::uuid
+		RETURNING id::text, name, email, role, department, created_at
+	`, id, role, strings.TrimSpace(department)).
+		Scan(&u.ID, &u.Name, &u.Email, &u.Role, &u.Department, &u.CreatedAt)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.User{}, ErrUserNotFound
+	}
+	return u, err
 }

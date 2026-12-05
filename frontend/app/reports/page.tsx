@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ArrowDownRight,
   ArrowUpRight,
   DownloadSimple,
   GitBranch,
@@ -10,6 +11,8 @@ import {
   Warning,
   Wrench,
 } from "@phosphor-icons/react";
+import { KpiStrip } from "@/components/KpiStrip";
+import { PageHeader } from "@/components/PageHeader";
 import {
   actionCacheKey,
   createReport,
@@ -248,47 +251,83 @@ export default function ReportsPage() {
     showToast("CSV laporan diunduh", { variant: "info" });
   };
 
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between border-b border-slate-200 pb-6">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-            Pelaporan Kejadian & Potensi Bahaya
-          </p>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900">
-            Incident, Near-Miss & Hazard
-          </h1>
-          <p className="mt-1 text-sm text-slate-600 max-w-[65ch]">
-            Klik salah satu laporan untuk melihat jejak audit serta daftar
-            Corrective Action (CAPA) yang terhubung dengannya.
-          </p>
-        </div>
+  const openCount = reports.filter((r) => r.status !== "closed").length;
+  const severeCount = reports.filter(
+    (r) => r.severity === "high" || r.severity === "critical"
+  ).length;
+  const closedCount = reports.filter((r) => r.status === "closed").length;
 
-        <div className="flex flex-wrap items-center gap-2 no-print">
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            disabled={reports.length === 0}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 active:scale-[0.98] disabled:opacity-40 transition"
-          >
-            <DownloadSimple size={16} />
-            <span>Export CSV</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setCreateOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 active:scale-[0.98] transition shadow-sm"
-          >
-            <Plus size={16} weight="bold" />
-            <span>Buat Laporan</span>
-          </button>
-        </div>
-      </div>
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Incident, Near-Miss & Hazard"
+        subtitle="Klik salah satu laporan untuk melihat jejak audit serta daftar Corrective Action (CAPA) yang terhubung."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              disabled={reports.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 active:scale-[0.98] disabled:opacity-40 transition"
+            >
+              <DownloadSimple size={15} />
+              <span>Export CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreateOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D1A12] px-4 py-2 text-xs font-medium text-white hover:bg-[#14291C] active:scale-[0.98] transition shadow-sm"
+            >
+              <Plus size={14} weight="bold" />
+              <span>Buat Laporan</span>
+            </button>
+          </>
+        }
+      />
+
+      <KpiStrip
+        hero={{
+          label: "Total Laporan Terdaftar",
+          value: reports.length,
+          suffix: "dokumen",
+          delta: (
+            <>
+              <ArrowUpRight size={13} weight="bold" />
+              <span>{closedCount} laporan telah ditutup</span>
+            </>
+          ),
+          bars: [45, 62, 54, 78, 86],
+        }}
+        cards={[
+          {
+            label: "Temuan Masih Terbuka",
+            value: openCount,
+            suffix: "aktif",
+            deltaTone: openCount > 0 ? "negative" : "positive",
+            delta: (
+              <>
+                <ArrowDownRight size={13} weight="bold" />
+                <span>Perlu investigasi atau CAPA</span>
+              </>
+            ),
+            bars: [72, 58, 42, 80, 64],
+            variant: "coral",
+          },
+          {
+            label: "Risiko High & Critical",
+            value: severeCount,
+            suffix: "temuan",
+            deltaTone: "neutral",
+            delta: <span>Prioritas penanganan segera</span>,
+            bars: [35, 70, 50, 82, 60],
+            variant: "mixed",
+          },
+        ]}
+      />
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 self-start">
+        <div className="inline-flex rounded-xl border border-slate-200/80 bg-white p-1 self-start">
           {TYPE_TABS.map((tab) => {
             const active = typeFilter === tab.value;
             return (
@@ -298,7 +337,7 @@ export default function ReportsPage() {
                 onClick={() => setTypeFilter(tab.value)}
                 className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
                   active
-                    ? "bg-slate-900 text-white"
+                    ? "bg-[#0D1A12] text-white"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -321,7 +360,7 @@ export default function ReportsPage() {
             onChange={(e) =>
               setStatusFilter(e.target.value as ReportStatus | "")
             }
-            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:outline-none"
+            className="rounded-full bg-[#0D1A12] px-3.5 py-1.5 text-xs font-medium text-white focus:outline-none cursor-pointer"
           >
             <option value="">Semua Status</option>
             <option value="open">Open</option>
@@ -697,7 +736,7 @@ export default function ReportsPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-50"
+              className="rounded-xl bg-[#0D1A12] px-4 py-2 text-sm font-medium text-white hover:bg-[#14291C] active:scale-[0.98] disabled:opacity-50"
             >
               {submitting ? "Menyimpan..." : "Simpan Laporan"}
             </button>

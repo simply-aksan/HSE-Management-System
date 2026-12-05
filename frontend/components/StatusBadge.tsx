@@ -3,6 +3,9 @@ import type {
   ActionStatus,
   InspectionCategory,
   InspectionResult,
+  PermitCategory,
+  PermitRiskLevel,
+  PermitStatus,
   ReportStatus,
   ReportType,
   Severity,
@@ -142,6 +145,73 @@ export const CATEGORY_LABELS: Record<InspectionCategory, string> = {
   electrical: "Kelistrikan",
   other: "Lainnya",
 };
+
+export const PERMIT_CATEGORY_LABELS: Record<PermitCategory, string> = {
+  hot_work: "Pekerjaan Panas (Hot Work)",
+  working_at_height: "Kerja di Ketinggian",
+  confined_space: "Ruang Terbatas (Confined Space)",
+  electrical_loto: "Kelistrikan / LOTO",
+  excavation: "Penggalian (Excavation)",
+};
+
+export const ROLE_LABELS: Record<string, string> = {
+  admin: "Admin / Manager",
+  hse_officer: "HSE Officer",
+  supervisor: "Supervisor",
+  worker: "Pekerja Lapangan",
+};
+
+export function PermitStatusBadge({ status }: { status: PermitStatus }) {
+  const styles: Record<PermitStatus, string> = {
+    pending_approval: "bg-amber-50 text-amber-800 ring-amber-600/20",
+    approved: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
+    rejected: "bg-rose-50 text-rose-700 ring-rose-600/20",
+    closed: "bg-slate-100 text-slate-700 ring-slate-500/20",
+  };
+  const labels: Record<PermitStatus, string> = {
+    pending_approval: "Menunggu Persetujuan",
+    approved: "Disetujui (Aktif)",
+    rejected: "Ditolak",
+    closed: "Ditutup",
+  };
+  return (
+    <span className={`${BADGE_BASE} ${styles[status]}`}>{labels[status]}</span>
+  );
+}
+
+export function PermitRiskBadge({ risk }: { risk: PermitRiskLevel }) {
+  const styles: Record<PermitRiskLevel, string> = {
+    medium: "bg-amber-50 text-amber-700 ring-amber-600/20",
+    high: "bg-orange-50 text-orange-700 ring-orange-600/20",
+    critical: "bg-rose-50 text-rose-800 ring-rose-600/25",
+  };
+  const labels: Record<PermitRiskLevel, string> = {
+    medium: "Medium Risk",
+    high: "High Risk",
+    critical: "Critical Risk",
+  };
+  return (
+    <span className={`${BADGE_BASE} ${styles[risk]}`}>{labels[risk]}</span>
+  );
+}
+
+export function RoleBadge({ role }: { role: string }) {
+  const styles: Record<string, string> = {
+    admin: "bg-[#0D1A12] text-white ring-[#0D1A12]",
+    hse_officer: "bg-emerald-50 text-emerald-800 ring-emerald-600/20",
+    supervisor: "bg-sky-50 text-sky-800 ring-sky-600/20",
+    worker: "bg-slate-100 text-slate-700 ring-slate-500/20",
+  };
+  return (
+    <span
+      className={`${BADGE_BASE} ${
+        styles[role] ?? "bg-slate-100 text-slate-700 ring-slate-500/20"
+      }`}
+    >
+      {ROLE_LABELS[role] ?? role}
+    </span>
+  );
+}
 
 export function formatDateTimeID(iso?: string): string {
   if (!iso) return "-";

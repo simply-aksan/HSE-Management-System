@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ArrowDownRight,
   ArrowUpRight,
   CheckCircle,
   ClipboardText,
@@ -13,6 +14,8 @@ import {
   Wrench,
   XCircle,
 } from "@phosphor-icons/react";
+import { KpiStrip } from "@/components/KpiStrip";
+import { PageHeader } from "@/components/PageHeader";
 import {
   actionCacheKey,
   createInspection,
@@ -248,67 +251,111 @@ export default function InspectionsPage() {
     showToast("CSV inspeksi diunduh", { variant: "info" });
   };
 
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between border-b border-slate-200 pb-6">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-            Pemeriksaan Rutin Lapangan
-          </p>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900">
-            Safety Inspection Checklist
-          </h1>
-          <p className="mt-1 text-sm text-slate-600 max-w-[65ch]">
-            Klik salah satu kartu inspeksi untuk melihat detail checklist dan
-            tindak lanjut CAPA yang terhubung.
-          </p>
-        </div>
+  const totalItemsAll = inspections.reduce((sum, i) => sum + i.items.length, 0);
+  const compliantItemsAll = inspections.reduce(
+    (sum, i) => sum + i.items.filter((it) => it.is_compliant).length,
+    0
+  );
+  const compliancePctAll =
+    totalItemsAll > 0 ? Math.round((compliantItemsAll / totalItemsAll) * 1000) / 10 : 0;
+  const findingsInspections = inspections.filter(
+    (i) => i.overall_result && i.overall_result !== "pass"
+  ).length;
 
-        <div className="flex flex-wrap items-center gap-2 no-print">
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            disabled={inspections.length === 0}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 active:scale-[0.98] disabled:opacity-40 transition"
-          >
-            <DownloadSimple size={16} />
-            <span>Export CSV</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setCreateOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 active:scale-[0.98] transition shadow-sm"
-          >
-            <Plus size={16} weight="bold" />
-            <span>Mulai Inspeksi</span>
-          </button>
-        </div>
-      </div>
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Safety Inspection Checklist"
+        subtitle="Klik salah satu kartu inspeksi untuk melihat detail checklist dan tindak lanjut CAPA yang terhubung."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              disabled={inspections.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 active:scale-[0.98] disabled:opacity-40 transition"
+            >
+              <DownloadSimple size={15} />
+              <span>Export CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreateOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D1A12] px-4 py-2 text-xs font-medium text-white hover:bg-[#14291C] active:scale-[0.98] transition shadow-sm"
+            >
+              <Plus size={14} weight="bold" />
+              <span>Mulai Inspeksi</span>
+            </button>
+          </>
+        }
+      />
+
+      <KpiStrip
+        hero={{
+          label: "Rata-rata Kepatuhan Checklist",
+          value: `${compliancePctAll.toFixed(1)}%`,
+          delta: (
+            <>
+              <ArrowUpRight size={13} weight="bold" />
+              <span>
+                {compliantItemsAll}/{totalItemsAll} item patuh
+              </span>
+            </>
+          ),
+          bars: [54, 72, 60, 88, 76],
+        }}
+        cards={[
+          {
+            label: "Total Sesi Inspeksi",
+            value: inspections.length,
+            suffix: "sesi",
+            deltaTone: "positive",
+            delta: <span>Audit lapangan terdokumentasi</span>,
+            bars: [42, 64, 58, 76, 84],
+            variant: "mixed",
+          },
+          {
+            label: "Inspeksi dengan Temuan",
+            value: findingsInspections,
+            suffix: "perlu CAPA",
+            deltaTone: findingsInspections > 0 ? "negative" : "positive",
+            delta: (
+              <>
+                <ArrowDownRight size={13} weight="bold" />
+                <span>Butuh tindak lanjut perbaikan</span>
+              </>
+            ),
+            bars: [68, 44, 52, 74, 48],
+            variant: "coral",
+          },
+        ]}
+      />
 
       {/* Filter */}
-      <div className="flex items-center gap-2.5">
-        <label
-          htmlFor="cat-filter"
-          className="text-xs font-medium text-slate-600"
-        >
-          Kategori:
-        </label>
-        <select
-          id="cat-filter"
-          value={categoryFilter}
-          onChange={(e) =>
-            setCategoryFilter(e.target.value as InspectionCategory | "")
-          }
-          className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:outline-none"
-        >
-          <option value="">Semua Kategori</option>
-          {Object.entries(CATEGORY_LABELS).map(([val, label]) => (
-            <option key={val} value={val}>
-              {label}
-            </option>
-          ))}
-        </select>
+      <div className="flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5">
+          <label
+            htmlFor="cat-filter"
+            className="text-xs font-medium text-slate-600"
+          >
+            Kategori:
+          </label>
+          <select
+            id="cat-filter"
+            value={categoryFilter}
+            onChange={(e) =>
+              setCategoryFilter(e.target.value as InspectionCategory | "")
+            }
+            className="rounded-full bg-[#0D1A12] px-3.5 py-1.5 text-xs font-medium text-white focus:outline-none cursor-pointer"
+          >
+            <option value="">Semua Kategori</option>
+            {Object.entries(CATEGORY_LABELS).map(([val, label]) => (
+              <option key={val} value={val}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {error && (
@@ -770,7 +817,7 @@ export default function InspectionsPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-50"
+              className="rounded-xl bg-[#0D1A12] px-4 py-2 text-sm font-medium text-white hover:bg-[#14291C] active:scale-[0.98] disabled:opacity-50"
             >
               {submitting ? "Menyimpan..." : "Simpan Hasil Inspeksi"}
             </button>

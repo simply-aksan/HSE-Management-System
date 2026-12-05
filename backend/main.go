@@ -31,6 +31,8 @@ func main() {
 		inspectionRepo repository.InspectionRepository
 		actionRepo     repository.CorrectiveActionRepository
 		dashboardRepo  repository.DashboardRepository
+		activityRepo   repository.ActivityRepository
+		permitRepo     repository.PermitRepository
 		storageMode    = "memory"
 	)
 
@@ -47,6 +49,8 @@ func main() {
 		inspectionRepo = repository.NewPostgresInspectionRepository(pool)
 		actionRepo = repository.NewPostgresCorrectiveActionRepository(pool)
 		dashboardRepo = repository.NewPostgresDashboardRepository(pool)
+		activityRepo = repository.NewPostgresActivityRepository(pool)
+		permitRepo = repository.NewPostgresPermitRepository(pool)
 		log.Println("Terhubung ke database PostgreSQL")
 	} else {
 		userRepo = repository.NewMemoryUserRepository()
@@ -54,6 +58,8 @@ func main() {
 		inspectionRepo = repository.NewMemoryInspectionRepository()
 		actionRepo = repository.NewMemoryCorrectiveActionRepository()
 		dashboardRepo = repository.NewMemoryDashboardRepository(reportRepo, inspectionRepo, actionRepo)
+		activityRepo = repository.NewMemoryActivityRepository(reportRepo, inspectionRepo, actionRepo)
+		permitRepo = repository.NewMemoryPermitRepository()
 		log.Println("DATABASE_URL kosong: berjalan dalam mode in-memory")
 	}
 
@@ -72,6 +78,8 @@ func main() {
 	handler.NewInspectionHandler(inspectionRepo).RegisterRoutes(mux)
 	handler.NewCorrectiveActionHandler(actionRepo).RegisterRoutes(mux)
 	handler.NewDashboardHandler(dashboardRepo).RegisterRoutes(mux)
+	handler.NewActivityHandler(activityRepo).RegisterRoutes(mux)
+	handler.NewPermitHandler(permitRepo).RegisterRoutes(mux)
 
 	addr := ":" + port
 	log.Printf("Server HSE Backend berjalan di http://localhost%s (mode=%s)\n", addr, storageMode)

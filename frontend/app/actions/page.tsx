@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ArrowDownRight,
   ArrowUpRight,
   DownloadSimple,
   Kanban,
@@ -10,6 +11,8 @@ import {
   Plus,
   Wrench,
 } from "@phosphor-icons/react";
+import { KpiStrip } from "@/components/KpiStrip";
+import { PageHeader } from "@/components/PageHeader";
 import {
   actionCacheKey,
   createAction,
@@ -323,53 +326,96 @@ export default function ActionsPage() {
       ? inspectionCodeMap[act.inspection_id] || act.inspection_id
       : "-";
 
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between border-b border-slate-200 pb-6">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-            Tindak Lanjut & Verifikasi
-          </p>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900">
-            Corrective Action Tracking (CAPA)
-          </h1>
-          <p className="mt-1 text-sm text-slate-600 max-w-[65ch]">
-            Pantau alur perbaikan dari Open hingga Ditutup lewat tampilan papan
-            Kanban atau daftar terperinci.
-          </p>
-        </div>
+  const closedActions = actions.filter((a) => a.status === "closed").length;
+  const activeActions = actions.filter((a) => a.status !== "closed").length;
+  const overdueActions = actions.filter(
+    (a) => todayISO !== "" && a.status !== "closed" && a.due_date < todayISO
+  ).length;
+  const closurePct =
+    actions.length > 0 ? Math.round((closedActions / actions.length) * 100) : 0;
 
-        <div className="flex flex-wrap items-center gap-2 no-print">
-          <button
-            type="button"
-            onClick={handleExportCSV}
-            disabled={actions.length === 0}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 active:scale-[0.98] disabled:opacity-40 transition"
-          >
-            <DownloadSimple size={16} />
-            <span>Export CSV</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setCreateOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-800 active:scale-[0.98] transition shadow-sm"
-          >
-            <Plus size={16} weight="bold" />
-            <span>Tambah CAPA</span>
-          </button>
-        </div>
-      </div>
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Corrective Action Tracking (CAPA)"
+        subtitle="Pantau alur perbaikan dari Open hingga Ditutup lewat tampilan papan Kanban atau daftar terperinci."
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              disabled={actions.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 active:scale-[0.98] disabled:opacity-40 transition"
+            >
+              <DownloadSimple size={15} />
+              <span>Export CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreateOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0D1A12] px-4 py-2 text-xs font-medium text-white hover:bg-[#14291C] active:scale-[0.98] transition shadow-sm"
+            >
+              <Plus size={14} weight="bold" />
+              <span>Tambah CAPA</span>
+            </button>
+          </>
+        }
+      />
+
+      <KpiStrip
+        hero={{
+          label: "Tingkat Penutupan CAPA",
+          value: `${closurePct}%`,
+          delta: (
+            <>
+              <ArrowUpRight size={13} weight="bold" />
+              <span>
+                {closedActions} dari {actions.length} tindakan selesai
+              </span>
+            </>
+          ),
+          bars: [40, 56, 68, 78, 90],
+        }}
+        cards={[
+          {
+            label: "Tindakan Dalam Progres",
+            value: activeActions,
+            suffix: "aktif",
+            deltaTone: "neutral",
+            delta: <span>Open, dikerjakan & verifikasi</span>,
+            bars: [55, 75, 48, 66, 70],
+            variant: "mixed",
+          },
+          {
+            label: "Melewati Tenggat (Overdue)",
+            value: overdueActions,
+            suffix: "terlambat",
+            deltaTone: overdueActions > 0 ? "negative" : "positive",
+            delta: (
+              <>
+                <ArrowDownRight size={13} weight="bold" />
+                <span>
+                  {overdueActions === 0
+                    ? "Semua sesuai jadwal"
+                    : "Perlu eskalasi PIC"}
+                </span>
+              </>
+            ),
+            bars: [60, 42, 74, 38, 65],
+            variant: "coral",
+          },
+        ]}
+      />
 
       {/* Controls: View Toggle + Filters */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 self-start">
+        <div className="inline-flex rounded-xl border border-slate-200/80 bg-white p-1 self-start">
           <button
             type="button"
             onClick={() => setViewMode("kanban")}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
               viewMode === "kanban"
-                ? "bg-slate-900 text-white"
+                ? "bg-[#0D1A12] text-white"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
@@ -381,7 +427,7 @@ export default function ActionsPage() {
             onClick={() => setViewMode("list")}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
               viewMode === "list"
-                ? "bg-slate-900 text-white"
+                ? "bg-[#0D1A12] text-white"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
@@ -405,7 +451,7 @@ export default function ActionsPage() {
                 onChange={(e) =>
                   setStatusFilter(e.target.value as ActionStatus | "")
                 }
-                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:outline-none"
+                className="rounded-full bg-[#0D1A12] px-3.5 py-1.5 text-xs font-medium text-white focus:outline-none cursor-pointer"
               >
                 <option value="">Semua Status</option>
                 <option value="open">Open</option>
@@ -431,7 +477,7 @@ export default function ActionsPage() {
               onChange={(e) =>
                 setPriorityFilter(e.target.value as ActionPriority | "")
               }
-              className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:outline-none"
+              className="rounded-full bg-[#0D1A12] px-3.5 py-1.5 text-xs font-medium text-white focus:outline-none cursor-pointer"
             >
               <option value="">Semua Prioritas</option>
               <option value="urgent">Urgent</option>
@@ -760,7 +806,7 @@ export default function ActionsPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-50"
+              className="rounded-xl bg-[#0D1A12] px-4 py-2 text-sm font-medium text-white hover:bg-[#14291C] active:scale-[0.98] disabled:opacity-50"
             >
               {submitting ? "Menyimpan..." : "Simpan CAPA"}
             </button>
@@ -882,7 +928,7 @@ export default function ActionsPage() {
                 <button
                   type="submit"
                   disabled={updatingStatus}
-                  className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 active:scale-[0.98] disabled:opacity-50"
+                  className="rounded-xl bg-[#0D1A12] px-4 py-2 text-sm font-medium text-white hover:bg-[#14291C] active:scale-[0.98] disabled:opacity-50"
                 >
                   {updatingStatus ? "Menyimpan..." : "Simpan Status"}
                 </button>

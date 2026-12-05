@@ -2,18 +2,25 @@ import { dedupedFetch, getCached, invalidateCache, setCached } from "./cache";
 import type {
   ActionPriority,
   ActionStatus,
+  ActivityItem,
   CorrectiveAction,
   CreateActionInput,
   CreateInspectionInput,
+  CreatePermitInput,
   CreateReportInput,
+  CreateUserInput,
   DashboardSummary,
   HealthStatus,
   Inspection,
   InspectionCategory,
+  PermitCategory,
+  PermitStatus,
   ReportStatus,
   ReportType,
   SafetyReport,
   User,
+  UserRole,
+  WorkPermit,
 } from "./types";
 
 const API_BASE =
@@ -56,6 +63,13 @@ export function actionCacheKey(filters?: {
   return `actions:${filters?.status ?? ""}:${filters?.priority ?? ""}`;
 }
 
+export function permitCacheKey(filters?: {
+  status?: PermitStatus | "";
+  category?: PermitCategory | "";
+}): string {
+  return `permits:${filters?.status ?? ""}:${filters?.category ?? ""}`;
+}
+
 export async function getHealth(): Promise<HealthStatus> {
   return request<HealthStatus>("/health");
 }
@@ -76,6 +90,86 @@ export async function listUsers(): Promise<User[]> {
   }
   return dedupedFetch("users", async () => {
     const res = await request<{ data: User[] }>("/api/users");
+    return res.data;
+  });
+}
+
+export async function createUser(input: CreateUserInput): Promise<User> {
+  const res = await request<{ data: User }>("/api/users", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  invalidateCache("users");
+  return res.data;
+}
+
+export async function updateUserRole(
+  id: string,
+  role: UserRole,
+  department: string
+): Promise<User> {
+  const res = await request<{ data: User }>(`/api/users/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ role, department }),
+  });
+  invalidateCache("users");
+  return res.data;
+}
+
+export async function listPermits(filters?: {
+  status?: PermitStatus | "";
+  category?: PermitCategory | "";
+}): Promise<WorkPermit[]> {
+  const key = permitCacheKey(filters);
+  return dedupedFetch(key, async () => {
+    const params = new URLSearchParams();
+    if (filters?.status) params.set("status", filters.status);
+    if (filters?.category) params.set("category", filters.category);
+    const qs = params.toString();
+    const res = await request<{ data: WorkPermit[] }>(
+      `/api/permits${qs ? `?${qs}` : ""}`
+    );
+    return res.data;
+  });
+}
+
+export async function createPermit(
+  input: CreatePermitInput
+): Promise<WorkPermit> {
+  const res = await request<{ data: WorkPermit }>("/api/permits", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  invalidateCache("permits:", "activity");
+  return res.data;
+}
+
+export async function updatePermitStatus(
+  id: string,
+  status: PermitStatus,
+  approvedBy?: string
+): Promise<WorkPermit> {
+  const res = await request<{ data: WorkPermit }>(`/api/permits/${id}/status`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      status,
+      ...(approvedBy ? { approved_by: approvedBy } : {}),
+    }),
+  });
+  const existing = getCached<WorkPermit[]>("permits::");
+  if (existing) {
+    setCached(
+      "permits::",
+      existing.map((p) => (p.id === id ? res.data : p))
+    );
+  }
+  invalidateCache("activity");
+  return res.data;
+}
+
+export async function listActivity(): Promise<ActivityItem[]> {
+  return dedupedFetch("activity", async () => {
+    const res = await request<{ data: ActivityItem[] }>("/api/activity");
     return res.data;
   });
 }
@@ -218,5 +312,6 @@ export function prefetchCoreHSEData(): void {
     listReports(),
     listInspections(),
     listActions(),
+    listPermits(),
   ]);
 }

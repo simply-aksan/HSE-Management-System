@@ -7,9 +7,12 @@ import {
   CaretDown,
   ChartBar,
   ClipboardText,
+  FileLock,
+  GearSix,
   List,
   MagnifyingGlass,
   Sparkle,
+  UsersThree,
   Warning,
   Wrench,
   X,
@@ -24,6 +27,8 @@ const NAV_ITEMS = [
   { href: "/reports", label: "Insiden & Hazard", icon: Warning },
   { href: "/inspections", label: "Safety Inspection", icon: ClipboardText },
   { href: "/actions", label: "Corrective Action", icon: Wrench },
+  { href: "/permits", label: "Izin Kerja (PTW)", icon: FileLock },
+  { href: "/team", label: "Tim & Peran", icon: UsersThree },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -41,6 +46,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     for (const item of NAV_ITEMS) {
       router.prefetch(item.href);
     }
+    router.prefetch("/settings");
     prefetchCoreHSEData();
 
     let active = true;
@@ -192,8 +198,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
 
-      {/* Bottom Status + User Account */}
-      <div className="space-y-3 pt-4 border-t border-white/10">
+      {/* Bottom Status + Settings + User Account */}
+      <div className="space-y-2.5 pt-3 border-t border-white/10">
+        <Link
+          href="/settings"
+          prefetch={true}
+          onClick={onNavigate}
+          className={`flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium transition-all ${
+            pathname.startsWith("/settings")
+              ? "bg-white/[0.11] text-white ring-1 ring-white/15"
+              : "text-emerald-100/65 hover:bg-white/[0.06] hover:text-white"
+          }`}
+        >
+          <GearSix
+            size={17}
+            weight={pathname.startsWith("/settings") ? "fill" : "regular"}
+            className={
+              pathname.startsWith("/settings")
+                ? "text-emerald-400"
+                : "text-emerald-100/50"
+            }
+          />
+          <span>Pengaturan & Audit</span>
+        </Link>
+
         <div className="flex items-center justify-between rounded-xl bg-white/[0.04] px-3 py-2 text-[11px]">
           <span className="text-emerald-100/60">API Backend</span>
           <span className="inline-flex items-center gap-1.5 font-mono text-emerald-100/90">

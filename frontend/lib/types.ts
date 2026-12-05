@@ -21,13 +21,78 @@ export type ActionStatus =
   | "pending_verification"
   | "closed";
 
+export type UserRole = "admin" | "hse_officer" | "supervisor" | "worker";
+
 export interface User {
   id: string;
   name: string;
   email: string;
-  role: string;
+  role: UserRole | string;
   department: string;
   created_at: string;
+}
+
+export interface CreateUserInput {
+  name: string;
+  email: string;
+  role: UserRole;
+  department: string;
+}
+
+export type PermitCategory =
+  | "hot_work"
+  | "working_at_height"
+  | "confined_space"
+  | "electrical_loto"
+  | "excavation";
+
+export type PermitRiskLevel = "medium" | "high" | "critical";
+export type PermitStatus =
+  | "pending_approval"
+  | "approved"
+  | "rejected"
+  | "closed";
+
+export interface WorkPermit {
+  id: string;
+  permit_code: string;
+  title: string;
+  category: PermitCategory;
+  location: string;
+  risk_level: PermitRiskLevel;
+  status: PermitStatus;
+  valid_from: string;
+  valid_until: string;
+  requested_by: string;
+  approved_by?: string;
+  safety_precautions: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreatePermitInput {
+  title: string;
+  category: PermitCategory;
+  location: string;
+  risk_level: PermitRiskLevel;
+  valid_from: string;
+  valid_until: string;
+  requested_by: string;
+  safety_precautions: string;
+}
+
+export interface ActivityItem {
+  id: string;
+  entity_type:
+    | "safety_report"
+    | "inspection"
+    | "corrective_action"
+    | "work_permit";
+  code: string;
+  title: string;
+  status: string;
+  actor: string;
+  timestamp: string;
 }
 
 export interface SafetyReport {
