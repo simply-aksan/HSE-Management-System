@@ -30,7 +30,7 @@ export default function RootLayout({
       lang="id"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-[100dvh] bg-[#f6f7f9] text-slate-900">
+      <body className="min-h-[100dvh] bg-[#09130C] text-slate-900">
         <ToastProvider>
           <AppShell>{children}</AppShell>
         </ToastProvider>
